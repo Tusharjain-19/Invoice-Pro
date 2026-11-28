@@ -20,6 +20,11 @@
 # production
 /build
 /dist
+/backend/target/
+/windows/node_modules/
+/windows/runtime/
+/windows/assets/InvoicePro.ico
+/windows/assets/installer-sidebar.bmp
 
 # misc
 .DS_Store

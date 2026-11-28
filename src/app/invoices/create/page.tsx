@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { db } from '@/db';
 import { calculateItemGST, calculateInvoiceGST, isInterStateTransaction } from '@/lib/invoice/gst-calculator';
 import { generateInvoiceNumber } from '@/lib/invoice/number-generator';
+import { DEFAULT_INVOICE_NOTES, DEFAULT_INVOICE_TERMS } from '@/lib/invoice/default-text';
 import { formatCurrency } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,22 +17,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import {
   FileText, Plus, Trash2, Search, ArrowLeft, Save, IndianRupee, ShoppingCart, UserCheck, ShieldAlert,
-  Smartphone, Hash, CheckCircle2, QrCode, Tag, Layers, Check, AlertTriangle, Ticket, X, MessageCircle
+  Smartphone, Hash, CheckCircle2, QrCode, Tag, Layers, Check, AlertTriangle, Ticket, X, MessageCircle, Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Invoice, InvoiceItem, Product, Customer, InvoiceType, InvoiceStatus, Loan, Coupon } from '@/types';
 import { INVOICE_TYPES, INVOICE_TYPE_LABELS, PAYMENT_MODES, INDIAN_STATES, FINANCE_PARTNERS, UNITS } from '@/types';
 import { validateCoupon } from '@/lib/couponAutomation';
-
-export const DEFAULT_INVOICE_TERMS = `1. Goods once sold will not be taken back or exchanged without prior authorization.
-2. Warranty claims, if any, are covered directly by respective manufacturers.
-3. Interest @ 18% p.a. will be charged on overdue payments after due date.
-4. All disputes are subject to local jurisdiction only.`;
-
-export const DEFAULT_INVOICE_NOTES = `Thank you for your business! Please quote invoice number for all correspondence. Payments can be settled via UPI, Card, or Bank Transfer.`;
+import { attachHidBarcodeScanner, getSavedPrinterSettings, playScannerBeep } from '@/lib/printerService';
+import { useAppStore } from '@/store/useAppStore';
 
 export default function CreateInvoicePage() {
   const router = useRouter();
+  const { setHardwareModalOpen } = useAppStore();
 
   const settings = useLiveQuery(() => db.settings.toCollection().first());
   const customers = useLiveQuery(() => db.customers.toArray()) ?? [];
@@ -60,6 +57,8 @@ export default function CreateInvoicePage() {
   const [cartItems, setCartItems] = useState<InvoiceItem[]>([]);
   const [productSearch, setProductSearch] = useState('');
   const [showProductDropdown, setShowProductDropdown] = useState(false);
+  const productSearchRef = useRef<HTMLInputElement>(null);
+  const customerNameRef = useRef<HTMLInputElement>(null);
 
   // Totals Configurations
   const [paymentMode, setPaymentMode] = useState<string>('Cash');
@@ -128,12 +127,12 @@ export default function CreateInvoicePage() {
   useEffect(() => {
     async function loadNumber() {
       if (invoiceType) {
-        const nextNum = await generateInvoiceNumber(invoiceType);
+        const nextNum = await generateInvoiceNumber(invoiceType, settings?.invoicePrefix?.[invoiceType]);
         setInvoiceNumber(nextNum);
       }
     }
     loadNumber();
-  }, [invoiceType]);
+  }, [invoiceType, settings?.invoicePrefix]);
 
   // Set default terms & conditions and notes from settings
   useEffect(() => {
@@ -758,6 +757,31 @@ function generateProductSerial(prefix: string = 'SN'): string {
       toast.error('Add at least one item to the invoice');
       return;
     }
+    if (!invoiceNumber.trim()) {
+      toast.error('Invoice number is required');
+      return;
+    }
+    if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > totals.totalAmount) {
+      toast.error('Paid amount must be between zero and the invoice total');
+      return;
+    }
+    if (cartItems.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.rate) || item.rate < 0 || !Number.isFinite(item.gstRate) || item.gstRate < 0 || item.gstRate > 100 || !Number.isFinite(item.discount) || item.discount < 0)) {
+      toast.error('Check item quantities, prices, GST rates, and discounts before saving');
+      return;
+    }
+    const parsedInvoiceDate = new Date(invoiceDate).getTime();
+    const parsedDueDate = invoiceDueDate ? new Date(invoiceDueDate).getTime() : null;
+    if (!Number.isFinite(parsedInvoiceDate) || (parsedDueDate !== null && (!Number.isFinite(parsedDueDate) || parsedDueDate < parsedInvoiceDate))) {
+      toast.error('Check the invoice and due dates');
+      return;
+    }
+    if (isSplitPayment) {
+      const splitTotal = Object.values(splitAmounts).reduce((sum, amount) => sum + amount, 0);
+      if (Object.values(splitAmounts).some(amount => !Number.isFinite(amount) || amount < 0) || Math.abs(splitTotal - totals.totalAmount) > 0.01) {
+        toast.error('Split payment amounts must be non-negative and add up to the invoice total');
+        return;
+      }
+    }
 
     // NPCI UPI regulatory limit validation: single UPI payment cannot exceed ₹1,00,000
     if (!isSplitPayment && paymentMode === 'UPI' && totals.totalAmount > 100000) {
@@ -772,8 +796,10 @@ function generateProductSerial(prefix: string = 'SN'): string {
     }
 
     try {
+      const isInventorySale = invoiceType === 'tax_invoice' || invoiceType === 'retail_invoice';
+      const recordedPaidAmount = status === 'draft' ? 0 : paidAmount;
       const invoiceData: Invoice = {
-        invoiceNumber,
+        invoiceNumber: invoiceNumber.trim(),
         invoiceType,
         date: new Date(invoiceDate).getTime(),
         dueDate: invoiceDueDate ? new Date(invoiceDueDate).getTime() : null,
@@ -803,9 +829,9 @@ function generateProductSerial(prefix: string = 'SN'): string {
         totalTax: totals.totalTax,
         roundOff: totals.roundOff,
         totalAmount: totals.totalAmount,
-        paidAmount,
-        balanceDue: Math.max(0, totals.totalAmount - paidAmount),
-        status: status === 'draft' ? 'draft' : (paidAmount >= totals.totalAmount ? 'paid' : (paidAmount > 0 ? 'partial' : 'overdue')),
+        paidAmount: recordedPaidAmount,
+        balanceDue: Math.max(0, totals.totalAmount - recordedPaidAmount),
+        status: status === 'draft' ? 'draft' : (recordedPaidAmount >= totals.totalAmount ? 'paid' : (recordedPaidAmount > 0 ? 'partial' : (invoiceDueDate && new Date(`${invoiceDueDate}T23:59:59`).getTime() < Date.now() ? 'overdue' : 'sent'))),
         paymentMode: isSplitPayment ? 'Split Payment' : paymentMode,
         isSplitPayment,
         paymentSplits: isSplitPayment ? splitAmounts : undefined,
@@ -816,7 +842,26 @@ function generateProductSerial(prefix: string = 'SN'): string {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
-      // Auto-register customer in db.customers if doing EMI or credit sale so customer data is saved in EMI management
+      const id = await db.transaction(
+        'rw', [db.customers, db.invoices, db.coupons, db.loans, db.loanPayments, db.loanInstallments, db.products, db.stockLogs],
+        async () => {
+      const duplicateNumber = await db.invoices.where('invoiceNumber').equals(invoiceNumber.trim()).first();
+      if (duplicateNumber) throw new Error('This invoice number is already in use. Change the invoice number and try again.');
+
+      if (status !== 'draft' && isInventorySale) {
+        const requiredByProduct = new Map<number, number>();
+        for (const item of cartItems) {
+          if (item.productId) requiredByProduct.set(item.productId, (requiredByProduct.get(item.productId) || 0) + item.quantity);
+        }
+        for (const [productId, quantity] of requiredByProduct) {
+          const product = await db.products.get(productId);
+          if (product && quantity > product.currentStock) {
+            throw new Error(`Not enough stock for ${product.name}. Available: ${product.currentStock}; requested: ${quantity}.`);
+          }
+        }
+      }
+
+      // Auto-register customer and create all invoice side effects in one transaction.
       const hasEmi = (!isSplitPayment && paymentMode === 'EMI') || (isSplitPayment && splitAmounts.EMI > 0);
       const hasCredit = (!isSplitPayment && paymentMode === 'Credit') || (isSplitPayment && splitAmounts.Credit > 0);
 
@@ -851,7 +896,9 @@ function generateProductSerial(prefix: string = 'SN'): string {
           const cleanDigits = cleanPhone.replace(/\D/g, '');
           const last10 = cleanDigits.slice(-10);
           const allCust = await db.customers.toArray();
-          existing = allCust.find(c => c.phone && c.phone.replace(/\D/g, '').endsWith(last10)) || null;
+          if (last10.length === 10) {
+            existing = allCust.find(c => c.phone && c.phone.replace(/\D/g, '').slice(-10) === last10) || null;
+          }
         }
         if (!existing) {
           const allCust = await db.customers.toArray();
@@ -903,8 +950,12 @@ function generateProductSerial(prefix: string = 'SN'): string {
       const id = await db.invoices.add(invoiceData);
 
       // Increment coupon usage count if coupon was used and invoice is not draft
-      if (status !== 'draft' && appliedCoupon && appliedCoupon.id) {
+      if (status !== 'draft' && isInventorySale && appliedCoupon && appliedCoupon.id) {
         const currentCoupon = await db.coupons.get(appliedCoupon.id);
+        const usageLimit = currentCoupon?.usageLimit || 0;
+        if (!currentCoupon || !currentCoupon.isActive || (currentCoupon.expiryDate && currentCoupon.expiryDate < Date.now()) || (usageLimit > 0 && currentCoupon.timesUsed >= usageLimit)) {
+          throw new Error('This coupon is no longer available. Remove it and review the invoice total.');
+        }
         if (currentCoupon) {
           await db.coupons.update(appliedCoupon.id, {
             timesUsed: (currentCoupon.timesUsed || 0) + 1,
@@ -914,7 +965,7 @@ function generateProductSerial(prefix: string = 'SN'): string {
       }
 
       // Create EMI Loan if selected and invoice is finalized
-      if (status !== 'draft' && hasEmi) {
+      if (status !== 'draft' && isInventorySale && hasEmi) {
         const cid = effectiveCustomerId || 0;
         const isStoreEMI = emiType === 'store';
         const isFinanceEMI = emiType === 'finance';
@@ -993,7 +1044,7 @@ function generateProductSerial(prefix: string = 'SN'): string {
       }
 
       // Create Credit Loan if selected and invoice is finalized
-      if (status !== 'draft' && hasCredit) {
+      if (status !== 'draft' && isInventorySale && hasCredit) {
         const cid = effectiveCustomerId || 0;
         const loanAmountVal = isSplitPayment ? splitAmounts.Credit : Math.max(0, totals.totalAmount - emiDownPayment);
 
@@ -1047,13 +1098,13 @@ function generateProductSerial(prefix: string = 'SN'): string {
       }
 
       // Decrement stock for finalized invoices
-      if (status !== 'draft') {
+      if (status !== 'draft' && isInventorySale) {
         for (const item of cartItems) {
           if (item.productId) {
             const prod = await db.products.get(item.productId);
             if (prod) {
               const previousStock = prod.currentStock;
-              const newStock = Math.max(0, previousStock - item.quantity);
+              const newStock = previousStock - item.quantity;
               
               // Update stock
               await db.products.update(item.productId, { currentStock: newStock });
@@ -1074,7 +1125,11 @@ function generateProductSerial(prefix: string = 'SN'): string {
           }
         }
       }
- 
+
+      return id;
+        }
+      );
+
       toast.success(`Invoice created! Customer "${customerName.trim()}" saved to Customers section.`);
       router.push(`/invoices/${id}`);
     } catch (err: any) {
@@ -1083,17 +1138,96 @@ function generateProductSerial(prefix: string = 'SN'): string {
     }
   };
 
+  const saveInvoiceRef = useRef<(status: InvoiceStatus) => void>(() => {});
+  saveInvoiceRef.current = handleSaveInvoice;
+
+  const handleScannedCodeRef = useRef<(code: string) => void>(() => {});
+  handleScannedCodeRef.current = (rawCode: string) => {
+    const code = rawCode.trim().toLowerCase();
+    if (!code) return;
+    const matched = products.find(
+      p => p.isActive && (p.sku?.trim().toLowerCase() === code || p.hsnCode?.trim().toLowerCase() === code)
+    );
+    if (!matched) {
+      toast.error(`No active product matches scanned barcode "${rawCode}"`);
+      return;
+    }
+    const scannerCfg = getSavedPrinterSettings().barcodeScanner;
+    if (scannerCfg.playBeep) playScannerBeep();
+    const existingIdx = cartItems.findIndex(item => item.productId === matched.id);
+    if (existingIdx >= 0) {
+      if (scannerCfg.autoIncrementDuplicate) {
+        const nextQty = cartItems[existingIdx].quantity + 1;
+        updateCartItem(existingIdx, { quantity: nextQty });
+        toast.success(`Scanned ${matched.name} (Qty: ${nextQty})`);
+      } else {
+        toast.info(`${matched.name} is already in the invoice`);
+      }
+      return;
+    }
+    addProductToCart(matched);
+  };
+
+  useEffect(() => {
+    const detachHid = attachHidBarcodeScanner((code) => handleScannedCodeRef.current(code));
+    const onSerialScan = (e: Event) => {
+      const code = (e as CustomEvent<string>).detail;
+      if (code) handleScannedCodeRef.current(code);
+    };
+    window.addEventListener('invoicepro:barcode-scanned', onSerialScan);
+    return () => {
+      detachHid();
+      window.removeEventListener('invoicepro:barcode-scanned', onSerialScan);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onSave = () => saveInvoiceRef.current('paid');
+    const onFocusProduct = () => {
+      productSearchRef.current?.focus();
+      setShowProductDropdown(true);
+    };
+    const onFocusCustomer = () => customerNameRef.current?.focus();
+    const onClosePopovers = () => {
+      setShowProductDropdown(false);
+      setShowCouponPicker(false);
+    };
+
+    window.addEventListener('invoicepro:save-invoice', onSave);
+    window.addEventListener('invoicepro:focus-product-search', onFocusProduct);
+    window.addEventListener('invoicepro:focus-customer-search', onFocusCustomer);
+    window.addEventListener('invoicepro:close-popovers', onClosePopovers);
+    return () => {
+      window.removeEventListener('invoicepro:save-invoice', onSave);
+      window.removeEventListener('invoicepro:focus-product-search', onFocusProduct);
+      window.removeEventListener('invoicepro:focus-customer-search', onFocusCustomer);
+      window.removeEventListener('invoicepro:close-popovers', onClosePopovers);
+    };
+  }, []);
+
   return (
     <div className="space-y-4 animate-in fade-in-0 duration-300">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-9 w-9">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Create Invoice</h2>
-          <p className="text-muted-foreground text-sm">Raise a new invoice and adjust items inventory</p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-9 w-9">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Create Invoice</h2>
+            <p className="text-muted-foreground text-sm">Raise a new invoice and adjust items inventory</p>
+          </div>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setHardwareModalOpen(true)}
+          className="gap-1.5 text-xs font-semibold"
+        >
+          <Printer className="h-3.5 w-3.5 text-primary" />
+          <span className="hidden sm:inline">Printers &amp; Scanner</span>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1160,6 +1294,7 @@ function generateProductSerial(prefix: string = 'SN'): string {
                 <div className="space-y-1.5">
                   <Label htmlFor="cust-name">Customer Name *</Label>
                   <Input
+                    ref={customerNameRef}
                     id="cust-name"
                     list="saved-customers-list"
                     value={customerName}
@@ -1291,11 +1426,31 @@ function generateProductSerial(prefix: string = 'SN'): string {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Type product name, SKU or HSN barcode to search catalog..."
+                  ref={productSearchRef}
+                  placeholder="Type product name, SKU or scan barcode (F2)..."
                   value={productSearch}
                   onChange={e => {
                     setProductSearch(e.target.value);
                     setShowProductDropdown(true);
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && productSearch.trim()) {
+                      e.preventDefault();
+                      const q = productSearch.trim().toLowerCase();
+                      const exactSkuMatch = products.find(p => p.isActive && p.sku?.trim().toLowerCase() === q);
+                      const candidate = exactSkuMatch || (searchedProducts.length === 1 ? searchedProducts[0] : null);
+                      if (candidate) {
+                        const existingIdx = cartItems.findIndex(item => item.productId === candidate.id);
+                        if (existingIdx >= 0) {
+                          updateCartItem(existingIdx, { quantity: cartItems[existingIdx].quantity + 1 });
+                          setProductSearch('');
+                          setShowProductDropdown(false);
+                          toast.success(`Increased ${candidate.name} qty to ${cartItems[existingIdx].quantity + 1}`);
+                        } else {
+                          addProductToCart(candidate);
+                        }
+                      }
+                    }
                   }}
                   onFocus={() => setShowProductDropdown(true)}
                   className="pl-9 h-11 text-sm bg-background"
@@ -1468,7 +1623,7 @@ function generateProductSerial(prefix: string = 'SN'): string {
                           </div>
                         ) : (
                           <div className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <span>💡 Mobile phone IMEI, laptop serial, or electronics unit ID will be printed on the invoice for customer warranty &amp; service verification.</span>
+                            <span> Mobile phone IMEI, laptop serial, or electronics unit ID will be printed on the invoice for customer warranty &amp; service verification.</span>
                           </div>
                         )}
                       </div>
@@ -1994,7 +2149,7 @@ function generateProductSerial(prefix: string = 'SN'): string {
                     </div>
                     {activeSplitModes.includes('UPI') && (splitAmounts['UPI'] || 0) === 100000 && totals.totalAmount > 100000 && (
                       <p className="text-[10px] text-amber-700 dark:text-amber-400 font-medium italic pt-1 border-t border-slate-200/60 dark:border-slate-800">
-                        ℹ️ UPI portion is capped at ₹1,00,000 maximum per NPCI regulations. Remaining balance is allocated to other active modes.
+                         UPI portion is capped at ₹1,00,000 maximum per NPCI regulations. Remaining balance is allocated to other active modes.
                       </p>
                     )}
                   </div>

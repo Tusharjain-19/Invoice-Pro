@@ -84,10 +84,10 @@ export interface CouponWhatsAppTemplate {
 export const COUPON_TEMPLATES: CouponWhatsAppTemplate[] = [
   {
     id: 'special_offer',
-    name: '🎁 Special Customer Voucher',
+    name: ' Special Customer Voucher',
     description: 'General promotional discount voucher for customers',
     generateText: ({ coupon, storeName, customerName, customNote }) => {
-      const greeting = customerName ? `Hello *${customerName}*! 👋` : `Hello Valued Customer! 👋`;
+      const greeting = customerName ? `Hello *${customerName}*! ` : `Hello Valued Customer! `;
       const discountText =
         coupon.discountType === 'percentage'
           ? `*${coupon.discountValue}% OFF*`
@@ -100,25 +100,25 @@ export const COUPON_TEMPLATES: CouponWhatsAppTemplate[] = [
       return (
 `${greeting}
 
-🎉 We have an exclusive discount voucher waiting just for you from *${storeName || 'InvoicePro'}*!
+ We have an exclusive discount voucher waiting just for you from *${storeName || 'InvoicePro'}*!
 
 ━━━━━━━━━━━━━━━━━━━━
-🏷️ *VOUCHER CODE:* *${coupon.code}*
-💰 *BENEFIT:* ${discountText}${maxDiscountInfo}
-🛒 *Min Order Value:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
-⏳ *Valid Till:* ${formatDate(coupon.expiryDate)}
-${coupon.description ? `📝 *Offer:* ${coupon.description}\n` : ''}━━━━━━━━━━━━━━━━━━━━
+ *VOUCHER CODE:* *${coupon.code}*
+ *BENEFIT:* ${discountText}${maxDiscountInfo}
+ *Min Order Value:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
+ *Valid Till:* ${formatDate(coupon.expiryDate)}
+${coupon.description ? ` *Offer:* ${coupon.description}\n` : ''}━━━━━━━━━━━━━━━━━━━━
 
-${customNote ? `💬 Note: ${customNote}\n\n` : ''}✨ *How to Redeem:*
+${customNote ? ` Note: ${customNote}\n\n` : ''} *How to Redeem:*
 Show this coupon code at our billing counter or share it during checkout to claim your savings instantly!
 
-Thank you for being our valued customer! 🙏`
+Thank you for being our valued customer! `
       ).trim();
     },
   },
   {
     id: 'festive_offer',
-    name: '🪔 Festive & Season Celebration',
+    name: ' Festive & Season Celebration',
     description: 'Festive season discount voucher for celebrations and holidays',
     generateText: ({ coupon, storeName, customerName, customNote }) => {
       const greeting = customerName ? `Dear *${customerName}*,` : `Dear Valued Customer,`;
@@ -130,25 +130,25 @@ Thank you for being our valued customer! 🙏`
       return (
 `${greeting}
 
-✨ Celebrate this joyous festive season with special savings from *${storeName || 'InvoicePro'}*! 🪔🎊
+ Celebrate this joyous festive season with special savings from *${storeName || 'InvoicePro'}*! 
 
-🎁 Here is your exclusive Festive Gift Coupon:
+ Here is your exclusive Festive Gift Coupon:
 ━━━━━━━━━━━━━━━━━━━━
-🎟️ *USE CODE:* *${coupon.code}*
-💰 *OFFER:* ${discountText}
-📦 *Min Spend:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
-🗓️ *Offer Valid Until:* ${formatDate(coupon.expiryDate)}
+ *USE CODE:* *${coupon.code}*
+ *OFFER:* ${discountText}
+ *Min Spend:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
+ *Offer Valid Until:* ${formatDate(coupon.expiryDate)}
 ━━━━━━━━━━━━━━━━━━━━
 
-${customNote ? `📌 Note: ${customNote}\n\n` : ''}🛍️ Visit our store or get in touch with us to shop and redeem your discount today!
+${customNote ? ` Note: ${customNote}\n\n` : ''} Visit our store or get in touch with us to shop and redeem your discount today!
 
-Wishing you and your family abundant happiness and prosperity! 🌟`
+Wishing you and your family abundant happiness and prosperity! `
       ).trim();
     },
   },
   {
     id: 'vip_loyalty',
-    name: '👑 VIP Loyalty Privileges',
+    name: ' VIP Loyalty Privileges',
     description: 'High-value customer loyalty privilege reward voucher',
     generateText: ({ coupon, storeName, customerName, customNote }) => {
       const greeting = customerName ? `Dear VIP Patron *${customerName}*,` : `Dear VIP Patron,`;
@@ -158,29 +158,29 @@ Wishing you and your family abundant happiness and prosperity! 🌟`
           : `*Flat ₹${coupon.discountValue.toLocaleString('en-IN')} Loyalty Voucher*`;
 
       return (
-`${greeting} 👑
+`${greeting} 
 
 As one of our most valued patrons at *${storeName || 'InvoicePro'}*, we are delighted to present you with an exclusive VIP Loyalty Reward!
 
 ━━━━━━━━━━━━━━━━━━━━
-💎 *VIP PROMO CODE:* *${coupon.code}*
-⚡ *PRIVILEGE:* ${discountText}
-🏷️ *Eligibility:* Orders above ₹${coupon.minOrderValue.toLocaleString('en-IN')}
-⏰ *Expiry Date:* ${formatDate(coupon.expiryDate)}
+ *VIP PROMO CODE:* *${coupon.code}*
+ *PRIVILEGE:* ${discountText}
+ *Eligibility:* Orders above ₹${coupon.minOrderValue.toLocaleString('en-IN')}
+ *Expiry Date:* ${formatDate(coupon.expiryDate)}
 ━━━━━━━━━━━━━━━━━━━━
 
-${customNote ? `💼 ${customNote}\n\n` : ''}Please quote code *${coupon.code}* when generating your next invoice to avail this privileged benefit.
+${customNote ? ` ${customNote}\n\n` : ''}Please quote code *${coupon.code}* when generating your next invoice to avail this privileged benefit.
 
-We deeply appreciate your continued trust in us! 🤝`
+We deeply appreciate your continued trust in us! `
       ).trim();
     },
   },
   {
     id: 'flash_sale',
-    name: '⚡ Limited Time Flash Sale',
+    name: ' Limited Time Flash Sale',
     description: 'Urgency-driven flash sale promotion with quick expiry countdown',
     generateText: ({ coupon, storeName, customerName, customNote }) => {
-      const greeting = customerName ? `Hey *${customerName}*! 🔥` : `Flash Sale Alert! 🔥`;
+      const greeting = customerName ? `Hey *${customerName}*! ` : `Flash Sale Alert! `;
       const discountText =
         coupon.discountType === 'percentage'
           ? `*${coupon.discountValue}% OFF*`
@@ -189,24 +189,24 @@ We deeply appreciate your continued trust in us! 🤝`
       return (
 `${greeting}
 
-⚡ *LIMITED TIME FLASH DEAL* from *${storeName || 'InvoicePro'}*!
+ *LIMITED TIME FLASH DEAL* from *${storeName || 'InvoicePro'}*!
 
 Use your secret promo code before it expires:
-👉 *CODE:* *${coupon.code}*
-💸 *DISCOUNT:* ${discountText}
-🛒 *On orders above:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
-⏳ *EXPIRES ON:* ${formatDate(coupon.expiryDate)}!
+ *CODE:* *${coupon.code}*
+ *DISCOUNT:* ${discountText}
+ *On orders above:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
+ *EXPIRES ON:* ${formatDate(coupon.expiryDate)}!
 
-${customNote ? `📢 ${customNote}\n\n` : ''}Hurry! Redemptions are limited and this offer will not last long. Contact us now to reserve your savings! 🚀`
+${customNote ? ` ${customNote}\n\n` : ''}Hurry! Redemptions are limited and this offer will not last long. Contact us now to reserve your savings! `
       ).trim();
     },
   },
   {
     id: 'welcome_deal',
-    name: '🌟 Welcome First-Time Offer',
+    name: ' Welcome First-Time Offer',
     description: 'Warm welcome voucher for new customers or first-time shoppers',
     generateText: ({ coupon, storeName, customerName, customNote }) => {
-      const greeting = customerName ? `Welcome to our family, *${customerName}*! 🌟` : `Welcome to *${storeName || 'InvoicePro'}*! 🌟`;
+      const greeting = customerName ? `Welcome to our family, *${customerName}*! ` : `Welcome to *${storeName || 'InvoicePro'}*! `;
       const discountText =
         coupon.discountType === 'percentage'
           ? `*${coupon.discountValue}% Welcome Discount*`
@@ -218,13 +218,13 @@ ${customNote ? `📢 ${customNote}\n\n` : ''}Hurry! Redemptions are limited and 
 Thank you for choosing us! To make your shopping experience extra special, here is a special welcome coupon:
 
 ━━━━━━━━━━━━━━━━━━━━
-🏷️ *CODE:* *${coupon.code}*
-🎁 *REWARD:* ${discountText}
-🛍️ *Min Order:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
-📅 *Valid Through:* ${formatDate(coupon.expiryDate)}
+ *CODE:* *${coupon.code}*
+ *REWARD:* ${discountText}
+ *Min Order:* ₹${coupon.minOrderValue.toLocaleString('en-IN')}
+ *Valid Through:* ${formatDate(coupon.expiryDate)}
 ━━━━━━━━━━━━━━━━━━━━
 
-${customNote ? `ℹ️ ${customNote}\n\n` : ''}Present code *${coupon.code}* on your next purchase to enjoy this discount. We look forward to serving you! ✨`
+${customNote ? ` ${customNote}\n\n` : ''}Present code *${coupon.code}* on your next purchase to enjoy this discount. We look forward to serving you! `
       ).trim();
     },
   },

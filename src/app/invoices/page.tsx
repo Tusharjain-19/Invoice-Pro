@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import { db } from '@/db';
+import { convertPurchaseOrderToInvoice } from '@/lib/invoice/purchase-order';
 import { useAppStore } from '@/store/useAppStore';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -79,7 +80,11 @@ export default function InvoicesListPage() {
 
   const handleVerifyCashierPin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const correctPin = settings?.staffPin || '1234';
+    const correctPin = settings?.staffPin;
+    if (!correctPin) {
+      toast.error('Owner PIN is not configured. Set one in Settings before continuing.');
+      return;
+    }
     if (cashierEnteredPin.trim() === correctPin.trim()) {
       setCashierPinPromptOpen(false);
       setCashierEnteredPin('');
@@ -179,7 +184,7 @@ export default function InvoicesListPage() {
 
   // Instant print handler
   const handlePrintInvoice = (inv: Invoice) => {
-    window.open(`/invoices/${inv.id}?print=true`, '_blank');
+    window.open(`/invoices/${inv.id}?print=true`, '_blank', 'noopener,noreferrer');
   };
 
   // Open Cancel Modal
@@ -214,38 +219,54 @@ export default function InvoicesListPage() {
         await generateAndDownloadPDF(cancelledInvoice, true);
       }
 
-      // 2. Mark invoice as cancelled in database with audit reasons
-      await db.invoices.update(invoiceToCancel.id, {
-        status: 'cancelled',
-        cancellationReason: finalReason,
-        cancelledAt: Date.now(),
-        updatedAt: Date.now(),
-      });
+      // Cancel the invoice and reverse its sale stock in one transaction.
+      await db.transaction('rw', [db.invoices, db.products, db.stockLogs, db.loans, db.loanInstallments], async () => {
+        const currentInvoice = await db.invoices.get(invoiceToCancel.id!);
+        if (!currentInvoice || currentInvoice.status === 'cancelled') {
+          throw new Error('This invoice has already been cancelled or removed.');
+        }
+        await db.invoices.update(invoiceToCancel.id!, {
+          status: 'cancelled',
+          cancellationReason: finalReason,
+          cancelledAt: Date.now(),
+          updatedAt: Date.now(),
+        });
 
-      // 3. Revert stock for inventory products
-      if (invoiceToCancel.items && invoiceToCancel.items.length > 0) {
-        for (const item of invoiceToCancel.items) {
-          if (item.productId) {
-            const prod = await db.products.get(item.productId);
-            if (prod) {
-              const previousStock = prod.currentStock;
-              const newStock = previousStock + item.quantity;
-              await db.products.update(item.productId, { currentStock: newStock });
-              await db.stockLogs.add({
-                productId: item.productId,
-                productName: prod.name,
-                type: 'in',
-                quantity: item.quantity,
-                previousStock,
-                newStock,
-                reference: `Cancelled ${invoiceToCancel.invoiceNumber}`,
-                referenceType: 'invoice',
-                date: Date.now(),
-              });
+        const linkedLoans = await db.loans.where('invoiceId').equals(currentInvoice.id!).toArray();
+        for (const loan of linkedLoans) {
+          if (!loan.id) continue;
+          await db.loans.update(loan.id, { status: 'cancelled', remainingAmount: 0, nextDueDate: null, updatedAt: Date.now() });
+          const linkedInstallments = await db.loanInstallments.where('loanId').equals(loan.id).toArray();
+          for (const installment of linkedInstallments) {
+            if (installment.status !== 'paid' && installment.id) {
+              await db.loanInstallments.update(installment.id, { status: 'cancelled' });
             }
           }
         }
-      }
+
+        const isInventorySale = currentInvoice.invoiceType === 'tax_invoice' || currentInvoice.invoiceType === 'retail_invoice';
+        if (isInventorySale && currentInvoice.status !== 'draft') {
+          for (const item of currentInvoice.items || []) {
+            if (!item.productId) continue;
+            const product = await db.products.get(item.productId);
+            if (!product) continue;
+            const previousStock = product.currentStock;
+            const newStock = previousStock + item.quantity;
+            await db.products.update(item.productId, { currentStock: newStock });
+            await db.stockLogs.add({
+              productId: item.productId,
+              productName: product.name,
+              type: 'in',
+              quantity: item.quantity,
+              previousStock,
+              newStock,
+              reference: `Cancelled ${currentInvoice.invoiceNumber}`,
+              referenceType: 'invoice',
+              date: Date.now(),
+            });
+          }
+        }
+      });
 
       toast.success(
         autoDownloadPDF
@@ -284,46 +305,8 @@ export default function InvoicesListPage() {
 
   const handleConvertToPurchaseInvoice = async (poInvoice: Invoice) => {
     try {
-      const now = Date.now();
-      await db.invoices.update(poInvoice.id!, {
-        invoiceType: 'purchase_invoice',
-        notes: (poInvoice.notes ? poInvoice.notes + ' | ' : '') + `Converted from PO on ${new Date(now).toLocaleDateString()}`,
-        updatedAt: now,
-      });
-
-      let stockedCount = 0;
-      for (const item of poInvoice.items || []) {
-        let prod = null;
-        if (item.productId) {
-          prod = await db.products.get(item.productId);
-        }
-        if (!prod && item.description) {
-          prod = await db.products.where('name').equals(item.description).first();
-        }
-
-        if (prod && prod.id) {
-          const prevStock = prod.currentStock;
-          const newStock = prevStock + (item.quantity || 1);
-          await db.products.update(prod.id, {
-            currentStock: newStock,
-            updatedAt: now,
-          });
-          await db.stockLogs.add({
-            productId: prod.id,
-            productName: prod.name,
-            type: 'in',
-            quantity: item.quantity || 1,
-            previousStock: prevStock,
-            newStock,
-            reference: poInvoice.invoiceNumber,
-            referenceType: 'purchase_invoice',
-            date: now,
-          });
-          stockedCount++;
-        }
-      }
-
-      toast.success(`PO ${poInvoice.invoiceNumber} converted to Purchase Invoice! ${stockedCount} products stocked up.`);
+      const result = await convertPurchaseOrderToInvoice(poInvoice.id!);
+      toast.success(`PO ${result.invoiceNumber} converted to Purchase Invoice! ${result.stockedCount} products stocked up.`);
     } catch (err) {
       console.error(err);
       toast.error('Failed to convert purchase order');

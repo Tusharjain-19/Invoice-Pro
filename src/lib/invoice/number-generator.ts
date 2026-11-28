@@ -12,23 +12,16 @@ export async function generateInvoiceNumber(
 ): Promise<string> {
   const prefix = customPrefix || INVOICE_PREFIXES[invoiceType];
 
-  // Find the last invoice of this type
-  const lastInvoice = await db.invoices
-    .where('invoiceType')
-    .equals(invoiceType)
-    .reverse()
-    .sortBy('createdAt')
-    .then(invoices => invoices[0]);
-
-  let nextNumber = 1;
-
-  if (lastInvoice) {
-    // Extract number from the last invoice number
-    const match = lastInvoice.invoiceNumber.match(/(\d+)$/);
-    if (match) {
-      nextNumber = parseInt(match[1], 10) + 1;
-    }
-  }
+  // Use the highest existing suffix; creation timestamps and custom numbers
+  // are not guaranteed to follow invoice-number order.
+  const invoices = await db.invoices.where('invoiceType').equals(invoiceType).toArray();
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const numberPattern = new RegExp(`^${escapedPrefix}-(\\d+)$`);
+  const highestNumber = invoices.reduce((highest, invoice) => {
+    const match = invoice.invoiceNumber.match(numberPattern);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  const nextNumber = highestNumber + 1;
 
   // Pad the number with leading zeros to ensure it is at least 7 digits long
   const formattedNumber = String(nextNumber).padStart(7, '0');

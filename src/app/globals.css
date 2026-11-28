@@ -3,67 +3,66 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Colors based on Professional SaaS Design system */
-  --color-background: #f8f9ff;
-  --color-foreground: #0b1c30;
+  /* Field & Ledger: warm paper, forest ink, and a restrained green accent. */
+  --color-background: #f5f4ef;
+  --color-foreground: #202820;
   
   --color-card: #ffffff;
-  --color-card-foreground: #0b1c30;
+  --color-card-foreground: #202820;
   
   --color-popover: #ffffff;
-  --color-popover-foreground: #0b1c30;
+  --color-popover-foreground: #202820;
   
-  --color-primary: #00288e;
+  --color-primary: #35634b;
   --color-primary-foreground: #ffffff;
-  --color-primary-container: #1e40af;
-  --color-on-primary-container: #a8b8ff;
+  --color-primary-container: #dce9df;
+  --color-on-primary-container: #244936;
   
-  --color-secondary: #565e74;
+  --color-secondary: #68736a;
   --color-secondary-foreground: #ffffff;
-  --color-secondary-container: #dae2fd;
-  --color-on-secondary-container: #5c647a;
+  --color-secondary-container: #e4e7df;
+  --color-on-secondary-container: #4f5c52;
   
-  --color-muted: #eff4ff;
-  --color-muted-foreground: #444653;
+  --color-muted: #eeede6;
+  --color-muted-foreground: #69716a;
   
-  --color-accent: #e5eeff;
-  --color-accent-foreground: #0b1c30;
+  --color-accent: #e7eee7;
+  --color-accent-foreground: #202820;
   
   --color-destructive: #ba1a1a;
   --color-destructive-foreground: #ffffff;
   
-  --color-border: #c4c5d5;
-  --color-input: #c4c5d5;
-  --color-ring: #00288e;
+  --color-border: #deded5;
+  --color-input: #d4d7ce;
+  --color-ring: #548064;
   
-  --color-success: #16A34A;
-  --color-warning: #F59E0B;
-  --color-info: #00288e;
+  --color-success: #477a55;
+  --color-warning: #b87932;
+  --color-info: #557b85;
 
-  --color-sidebar: #f8f9ff;
-  --color-sidebar-foreground: #0b1c30;
-  --color-sidebar-primary: #00288e;
+  --color-sidebar: #fbfaf6;
+  --color-sidebar-foreground: #202820;
+  --color-sidebar-primary: #35634b;
   --color-sidebar-primary-foreground: #ffffff;
-  --color-sidebar-accent: #eff4ff;
-  --color-sidebar-border: #c4c5d5;
+  --color-sidebar-accent: #eeede6;
+  --color-sidebar-border: #e4e2da;
 
-  --color-chart-1: #00288e;
-  --color-chart-2: #16A34A;
-  --color-chart-3: #F59E0B;
-  --color-chart-4: #a8b8ff;
-  --color-chart-5: #ba1a1a;
+  --color-chart-1: #35634b;
+  --color-chart-2: #78906a;
+  --color-chart-3: #c28a4c;
+  --color-chart-4: #7d9ca0;
+  --color-chart-5: #b96350;
 
-  /* Shapes: Capped to sharp rectangular solid edges globally */
-  --radius-3xl: 8px;
-  --radius-2xl: 6px;
-  --radius-xl: 6px;
-  --radius-lg: 4px;
-  --radius-md: 4px;
-  --radius-sm: 2px;
+  --radius-3xl: 18px;
+  --radius-2xl: 16px;
+  --radius-xl: 12px;
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -71,109 +70,109 @@
   --animate-slide-up: slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Pure Black (OLED) Dark Theme - Fully black background, crisp inverted contrast */
+/* Warm charcoal dark theme */
 .dark {
-  --color-background: #000000;
-  --color-foreground: #ffffff;
+  --color-background: #191d19;
+  --color-foreground: #eeeFE8;
   
-  --color-card: #09090b;
-  --color-card-foreground: #ffffff;
+  --color-card: #222822;
+  --color-card-foreground: #eeeFE8;
   
-  --color-popover: #09090b;
-  --color-popover-foreground: #ffffff;
+  --color-popover: #222822;
+  --color-popover-foreground: #eeeFE8;
   
-  --color-primary: #3b82f6;
+  --color-primary: #81a98a;
   --color-primary-foreground: #ffffff;
-  --color-primary-container: #1d4ed8;
-  --color-on-primary-container: #dbeafe;
+  --color-primary-container: #345640;
+  --color-on-primary-container: #dce9df;
   
-  --color-secondary: #27272a;
-  --color-secondary-foreground: #f4f4f5;
-  --color-secondary-container: #27272a;
-  --color-on-secondary-container: #e4e4e7;
+  --color-secondary: #383e38;
+  --color-secondary-foreground: #eeeFE8;
+  --color-secondary-container: #383e38;
+  --color-on-secondary-container: #d4d9d0;
   
-  --color-muted: #141417;
-  --color-muted-foreground: #a1a1aa;
+  --color-muted: #292f29;
+  --color-muted-foreground: #aab2a8;
   
-  --color-accent: #18181b;
-  --color-accent-foreground: #ffffff;
+  --color-accent: #2d382e;
+  --color-accent-foreground: #f0f1ea;
   
-  --color-destructive: #ef4444;
+  --color-destructive: #df8977;
   --color-destructive-foreground: #ffffff;
   
-  --color-border: #27272a;
-  --color-input: #27272a;
-  --color-ring: #3b82f6;
+  --color-border: #394239;
+  --color-input: #414b41;
+  --color-ring: #81a98a;
   
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-info: #38bdf8;
+  --color-success: #81a98a;
+  --color-warning: #d1a365;
+  --color-info: #88a8a8;
 
-  --color-sidebar: #050505;
-  --color-sidebar-foreground: #ffffff;
-  --color-sidebar-primary: #3b82f6;
-  --color-sidebar-primary-foreground: #ffffff;
-  --color-sidebar-accent: #141417;
-  --color-sidebar-border: #27272a;
+  --color-sidebar: #1d231e;
+  --color-sidebar-foreground: #eeeFE8;
+  --color-sidebar-primary: #a4c1a7;
+  --color-sidebar-primary-foreground: #17251a;
+  --color-sidebar-accent: #29332a;
+  --color-sidebar-border: #323a33;
 
-  --color-chart-1: #3b82f6;
-  --color-chart-2: #22c55e;
-  --color-chart-3: #f59e0b;
-  --color-chart-4: #a855f7;
-  --color-chart-5: #ef4444;
+  --color-chart-1: #81a98a;
+  --color-chart-2: #a4a979;
+  --color-chart-3: #d1a365;
+  --color-chart-4: #88a8a8;
+  --color-chart-5: #df8977;
 }
 
-/* Midnight Navy variant (accessible via Settings) */
+/* Deep forest variant (accessible via Settings) */
 .theme-midnight.dark {
-  --color-background: #0b1c30;
-  --color-foreground: #eaf1ff;
+  --color-background: #17221a;
+  --color-foreground: #e9efe7;
   
-  --color-card: #152438;
-  --color-card-foreground: #eaf1ff;
+  --color-card: #202d23;
+  --color-card-foreground: #e9efe7;
   
-  --color-popover: #152438;
-  --color-popover-foreground: #eaf1ff;
+  --color-popover: #202d23;
+  --color-popover-foreground: #e9efe7;
   
-  --color-primary: #b8c4ff;
-  --color-primary-foreground: #001453;
-  --color-primary-container: #173bab;
-  --color-on-primary-container: #dde1ff;
+  --color-primary: #a4c1a7;
+  --color-primary-foreground: #17301d;
+  --color-primary-container: #345640;
+  --color-on-primary-container: #e0ece0;
   
-  --color-secondary: #bec6e0;
-  --color-secondary-foreground: #131b2e;
-  --color-secondary-container: #3f465c;
-  --color-on-secondary-container: #dae2fd;
+  --color-secondary: #c1cdbf;
+  --color-secondary-foreground: #202b21;
+  --color-secondary-container: #414d41;
+  --color-on-secondary-container: #dce6d9;
   
-  --color-muted: #1e2d42;
-  --color-muted-foreground: #a6b7d1;
+  --color-muted: #29372c;
+  --color-muted-foreground: #b0bdb0;
   
-  --color-accent: #1e2d42;
-  --color-accent-foreground: #eaf1ff;
+  --color-accent: #2b3b2d;
+  --color-accent-foreground: #e9efe7;
   
   --color-destructive: #ba1a1a;
   --color-destructive-foreground: #ffffff;
   
-  --color-border: #2c3e56;
-  --color-input: #2c3e56;
-  --color-ring: #b8c4ff;
+  --color-border: #39483b;
+  --color-input: #485849;
+  --color-ring: #a4c1a7;
   
-  --color-sidebar: #0f1f34;
-  --color-sidebar-foreground: #eaf1ff;
-  --color-sidebar-primary: #b8c4ff;
-  --color-sidebar-primary-foreground: #001453;
-  --color-sidebar-accent: #1e2d42;
-  --color-sidebar-border: #2c3e56;
+  --color-sidebar: #1b281e;
+  --color-sidebar-foreground: #e9efe7;
+  --color-sidebar-primary: #a4c1a7;
+  --color-sidebar-primary-foreground: #17301d;
+  --color-sidebar-accent: #29372c;
+  --color-sidebar-border: #354237;
 }
 
-/* Pure black body & structural elements in dark mode */
+/* Keep the page canvas aligned with the selected theme. */
 html.dark, html.dark body {
-  background-color: #000000 !important;
-  color: #ffffff !important;
+  background-color: #191d19 !important;
+  color: #eeeFE8 !important;
 }
 
 html.dark.theme-midnight, html.dark.theme-midnight body {
-  background-color: #0b1c30 !important;
-  color: #eaf1ff !important;
+  background-color: #17221a !important;
+  color: #e9efe7 !important;
 }
 
 @keyframes pulse-ring {
@@ -392,23 +391,23 @@ input[type=number] {
   appearance: textfield;
 }
 
-/* Enforce crisp rectangular solid-edge aesthetic for non-circular shapes */
-.rounded-3xl:not(.rounded-full) {
-  border-radius: 8px !important;
+/* Shared application surfaces */
+button, a, input, select, textarea {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 160ms;
 }
-.rounded-2xl:not(.rounded-full) {
-  border-radius: 6px !important;
+
+::selection {
+  background: #d7e6d9;
+  color: #203d2b;
 }
-.rounded-xl:not(.rounded-full) {
-  border-radius: 6px !important;
-}
-.rounded-lg:not(.rounded-full) {
-  border-radius: 4px !important;
-}
-.rounded-md:not(.rounded-full) {
-  border-radius: 4px !important;
-}
-.rounded-sm:not(.rounded-full) {
-  border-radius: 2px !important;
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 

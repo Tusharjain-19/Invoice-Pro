@@ -28,6 +28,8 @@ import {
   ShoppingCart,
   MessageCircle,
   CheckCircle,
+  Keyboard,
+  Printer,
 } from 'lucide-react';
 import { InvoiceProMark } from './Logo';
 import {
@@ -56,7 +58,7 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function Header() {
   const pathname = usePathname();
-  const { setSidebarOpen, setGlobalSearchOpen } = useAppStore();
+  const { setSidebarOpen, setGlobalSearchOpen, setShortcutsHelpOpen, setHardwareModalOpen } = useAppStore();
   const { settings } = useSettingsStore();
 
   const lowStockProducts = useLiveQuery(async () => {
@@ -120,7 +122,7 @@ export function Header() {
   const unreadNotificationsCount = totalAlertsCount;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 backdrop-blur-md px-6">
+    <header className="sticky top-0 z-30 flex h-[4.5rem] shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-5 lg:px-8">
       {/* Left: Breadcrumbs, Title & Financial Year Pill */}
       <div className="flex items-center gap-4 min-w-0">
         <Button
@@ -161,7 +163,7 @@ export function Header() {
       <div className="hidden md:flex w-44 lg:w-52 shrink-0 relative">
         <Button
           variant="outline"
-          className="w-full flex items-center justify-between text-muted-foreground hover:text-foreground bg-muted/30 border-border/40 hover:bg-muted/50 rounded-full px-3 h-8.5 font-normal transition-all"
+          className="w-full flex items-center justify-between text-muted-foreground hover:text-foreground bg-background border-border hover:bg-muted rounded-xl px-3 h-9 font-normal transition-all"
           onClick={() => setGlobalSearchOpen(true)}
         >
           <div className="flex items-center gap-1.5">
@@ -211,7 +213,7 @@ export function Header() {
             <Button
               variant="default"
               size="sm"
-              className="h-9 rounded-xl gap-2 font-bold text-xs bg-linear-to-r from-primary to-blue-600 hover:from-primary/95 hover:to-blue-700 text-white px-3.5 shadow-sm shadow-primary/25 border border-primary/30 transition-colors"
+              className="h-9 rounded-xl gap-2 font-semibold text-xs bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 shadow-sm border border-primary transition-colors"
             >
               <div className="h-4 w-4 rounded-md bg-white/20 flex items-center justify-center">
                 <Plus className="h-3 w-3 stroke-3" />
@@ -233,7 +235,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">New Tax Invoice</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘I</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+N</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">GST B2B, B2C & Retail Bill</span>
                 </div>
@@ -248,7 +250,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">Add Product & Stock</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘P</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+P</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">Inventory item, HSN & GST rate</span>
                 </div>
@@ -263,7 +265,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">Register Customer</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘C</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+C</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">Buyer ledger, KYC & GSTIN</span>
                 </div>
@@ -278,7 +280,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">Record Expense</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘E</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+E</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">Expenditure with bill proof scan</span>
                 </div>
@@ -293,7 +295,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">Disburse EMI / Loan</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘L</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+L</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">Customer loan & installment khata</span>
                 </div>
@@ -308,7 +310,7 @@ export function Header() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground">Add Vendor / Supplier</span>
-                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">⌘S</kbd>
+                    <kbd className="text-[9px] font-mono text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded border border-border/40">Alt+S</kbd>
                   </div>
                   <span className="text-[10px] text-muted-foreground block truncate">Supplier ledger & WhatsApp sync</span>
                 </div>
@@ -316,6 +318,30 @@ export function Header() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Printers & Barcode Scanner Hub */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setHardwareModalOpen(true)}
+          className="h-9 w-9 rounded-xl hover:bg-muted/50 border border-border/40"
+          title="Printers & Barcode Scanner (Alt+H)"
+          aria-label="Printers & Barcode Scanner"
+        >
+          <Printer className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+        </Button>
+
+        {/* Keyboard Shortcuts Guide */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setShortcutsHelpOpen(true)}
+          className="h-9 w-9 rounded-xl hover:bg-muted/50 border border-border/40"
+          title="Keyboard Shortcuts (F1 or Ctrl+/)"
+          aria-label="Keyboard Shortcuts"
+        >
+          <Keyboard className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+        </Button>
 
         {/* Notifications */}
         <DropdownMenu>

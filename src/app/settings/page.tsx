@@ -18,7 +18,8 @@ import { Switch } from '@/components/ui/switch';
 import {
   Store, CreditCard, Receipt, Database, Upload, Download, Save, Image as ImageIcon, CheckCircle, RefreshCcw,
   Sparkles, ShoppingBag, Briefcase, Layers, Truck, Factory, Maximize2, Eye, ZoomIn, ZoomOut, Check, FileText,
-  Palette, Moon, Sun, Monitor, Shield, Key, Lock, Unlock, CheckCircle2, Award, Coins, FileJson, AlertTriangle
+  Palette, Moon, Sun, Monitor, Shield, Key, Lock, CheckCircle2, Award, Coins, FileJson, AlertTriangle,
+  FolderOpen, HardDriveDownload, Printer, TrendingUp, Globe, User
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { InvoiceTemplateSelector } from '@/components/invoice-templates/InvoiceTemplates';
@@ -28,6 +29,9 @@ import { ImageCropper } from '@/components/ImageCropper';
 import { useAppStore } from '@/store/useAppStore';
 import { InvoiceProMark } from '@/components/layout/Logo';
 import { BrandTemplateLogo } from '@/components/layout/BrandLogos';
+import { BACKUP_TABLES, MAX_BACKUP_BYTES, createDatabaseBackup, restoreDatabaseBackup, validateDatabaseBackup, type DatabaseBackup } from '@/lib/databaseBackup';
+import { getDesktopApi, runManualFolderBackup, computeMonthlyGrowthSummary, type MonthlyGrowthSummary } from '@/lib/autoBackupManager';
+import { formatCurrency } from '@/lib/utils';
 
 const INVOICE_TEMPLATES = [
   {
@@ -93,9 +97,9 @@ const INVOICE_TEMPLATES = [
   {
     id: 'bigbazaar',
     name: 'Template 7: Big Bazaar-Style',
-    subtitle: 'Retail Supermarket POS',
-    category: 'Grocery & Counter POS',
-    badge: 'POS Receipt',
+    subtitle: 'Retail Supermarket Invoice',
+    category: 'Grocery & Retail Invoicing',
+    badge: 'Retail Receipt',
     icon: Store,
     badgeColor: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
     description: 'Retail supermarket receipt format with dashed line dividers, itemized savings, and payment counters.',
@@ -181,10 +185,30 @@ const sampleInvoiceForPreview: Invoice = {
 export default function SettingsPage() {
   const currentSettings = useLiveQuery(() => db.settings.toCollection().first());
   const latestInvoices = useLiveQuery(() => db.invoices.reverse().limit(1).toArray());
+  const recentBackupLogs = useLiveQuery(() => db.backupLogs.orderBy('date').reverse().limit(5).toArray()) ?? [];
   const latestInvoice = latestInvoices?.[0];
 
   const { setSettings: setStoreSettings } = useSettingsStore();
-  const { showConfirm } = useAppStore();
+  const { showConfirm, setHardwareModalOpen } = useAppStore();
+
+  const [desktopBackupFolder, setDesktopBackupFolder] = useState<string>('');
+  const [lastDailyBackupAt, setLastDailyBackupAt] = useState<number>(0);
+  const [lastMonthlyMonth, setLastMonthlyMonth] = useState<string>('');
+  const [isDesktopApp, setIsDesktopApp] = useState<boolean>(false);
+  const [monthlyPreview, setMonthlyPreview] = useState<MonthlyGrowthSummary | null>(null);
+
+  useEffect(() => {
+    const desktop = getDesktopApi();
+    if (desktop) {
+      setIsDesktopApp(true);
+      Promise.all([desktop.getAppInfo(), desktop.getBackupConfig()]).then(([info, cfg]) => {
+        setDesktopBackupFolder(cfg.backupFolder || info.defaultBackupFolder);
+        setLastDailyBackupAt(cfg.lastDailyBackupAt || 0);
+        setLastMonthlyMonth(cfg.lastMonthlyBackupMonth || '');
+      }).catch(() => {});
+    }
+    computeMonthlyGrowthSummary().then(setMonthlyPreview).catch(() => {});
+  }, []);
 
   const [activeTab, setActiveTab] = useState('company');
   const [formData, setFormData] = useState<Partial<AppSettings>>({});
@@ -229,6 +253,15 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     try {
+      const ownerPin = (formData.staffPin || '').trim();
+      if (formData.isCashierLockEnabled && !/^\d{4,6}$/.test(ownerPin)) {
+        toast.error('Set a 4 to 6 digit Owner PIN before enabling the local screen lock.');
+        return;
+      }
+      if (ownerPin && !/^\d{4,6}$/.test(ownerPin)) {
+        toast.error('Owner PIN must be 4 to 6 digits.');
+        return;
+      }
       const now = Date.now();
       const payload = {
         ...formData,
@@ -275,80 +308,34 @@ export default function SettingsPage() {
 
   // State for Import Restore Dialog
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importSnapshot, setImportSnapshot] = useState<any>(null);
-  const [restoreMode, setRestoreMode] = useState<'clean' | 'merge'>('clean');
+  const [importSnapshot, setImportSnapshot] = useState<{ fileName: string; fileSize: string; backup: DatabaseBackup } | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
-  // Database Backup (Full 13-Table Snapshot)
+  // Database Backup
   const handleExportDB = async () => {
     try {
-      const invoices = await db.invoices.toArray();
-      const products = await db.products.toArray();
-      const customers = await db.customers.toArray();
-      const suppliers = await db.suppliers.toArray();
-      const settingsData = await db.settings.toArray();
-      const expenses = await db.expenses.toArray();
-      const loans = await db.loans.toArray();
-      const loanInstallments = await db.loanInstallments.toArray();
-      const loanPayments = await db.loanPayments.toArray();
-      const stockLogs = await db.stockLogs.toArray();
-      const categories = await db.categories.toArray();
-      const brands = await db.brands.toArray();
-      const coupons = await db.coupons.toArray();
-
-      const counts = {
-        invoices: invoices.length,
-        products: products.length,
-        customers: customers.length,
-        suppliers: suppliers.length,
-        expenses: expenses.length,
-        loans: loans.length,
-        loanInstallments: loanInstallments.length,
-        loanPayments: loanPayments.length,
-        stockLogs: stockLogs.length,
-        categories: categories.length,
-        brands: brands.length,
-        coupons: coupons.length,
-      };
-
-      const backupObj = {
-        app: 'InvoicePro',
-        version: 3,
-        exportedAt: new Date().toISOString(),
-        counts,
-        data: {
-          invoices,
-          products,
-          customers,
-          suppliers,
-          settings: settingsData,
-          expenses,
-          loans,
-          loanInstallments,
-          loanPayments,
-          stockLogs,
-          categories,
-          brands,
-          coupons,
-        },
-      };
-
-      const str = JSON.stringify(backupObj, null, 2);
+      const backupObj = await createDatabaseBackup();
+      const str = JSON.stringify(backupObj);
       const blob = new Blob([str], { type: 'application/json' });
+      if (blob.size > MAX_BACKUP_BYTES) {
+        throw new Error('Backup exceeds the 100 MB restore limit. Remove large embedded images or export a smaller dataset.');
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       a.download = `InvoicePro_Complete_Backup_${dateStr}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       await db.backupLogs.add({
         type: 'export',
         date: Date.now(),
         size: blob.size,
         status: 'success',
-        notes: `Full snapshot exported (${invoices.length} inv, ${products.length} prod, ${customers.length} cust, ${loans.length} loans)`,
+        notes: `Full database snapshot exported (${backupObj.counts.invoices} invoices, ${backupObj.counts.products} products)`,
       });
 
       toast.success(`Complete snapshot exported successfully (${(blob.size / 1024).toFixed(1)} KB)`);
@@ -366,96 +353,44 @@ export default function SettingsPage() {
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const rawJson = JSON.parse(evt.target?.result as string);
-        const data = rawJson.data || rawJson;
-
-        const counts = {
-          invoices: data.invoices?.length || 0,
-          products: data.products?.length || 0,
-          customers: data.customers?.length || 0,
-          suppliers: data.suppliers?.length || 0,
-          expenses: data.expenses?.length || 0,
-          loans: data.loans?.length || 0,
-          loanInstallments: data.loanInstallments?.length || 0,
-          loanPayments: data.loanPayments?.length || 0,
-          stockLogs: data.stockLogs?.length || 0,
-          coupons: data.coupons?.length || 0,
-          categories: data.categories?.length || 0,
-          brands: data.brands?.length || 0,
-        };
-
+        const backup = validateDatabaseBackup(JSON.parse(evt.target?.result as string));
         setImportSnapshot({
           fileName: file.name,
           fileSize: (file.size / 1024).toFixed(1) + ' KB',
-          exportedAt: rawJson.exportedAt || null,
-          counts,
-          data,
+          backup,
         });
         setImportDialogOpen(true);
-      } catch {
-        toast.error('Invalid backup file. Please provide a valid JSON file.');
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Invalid backup file.');
       }
     };
+    reader.onerror = () => toast.error('Could not read the selected backup file.');
+    if (file.size > MAX_BACKUP_BYTES) {
+      toast.error('Backup file is too large (maximum 100 MB).');
+      e.target.value = '';
+      return;
+    }
     reader.readAsText(file);
     e.target.value = '';
   };
 
   const handleExecuteRestore = async () => {
-    if (!importSnapshot || !importSnapshot.data) return;
+    if (!importSnapshot) return;
     setIsRestoring(true);
 
     try {
-      const data = importSnapshot.data;
-
-      if (restoreMode === 'clean') {
-        await db.invoices.clear();
-        await db.products.clear();
-        await db.customers.clear();
-        await db.suppliers.clear();
-        await db.expenses.clear();
-        await db.loans.clear();
-        await db.loanInstallments.clear();
-        await db.loanPayments.clear();
-        await db.stockLogs.clear();
-        await db.categories.clear();
-        await db.brands.clear();
-        await db.coupons.clear();
-
-        if (data.products?.length) await db.products.bulkAdd(data.products);
-        if (data.customers?.length) await db.customers.bulkAdd(data.customers);
-        if (data.suppliers?.length) await db.suppliers.bulkAdd(data.suppliers);
-        if (data.invoices?.length) await db.invoices.bulkAdd(data.invoices);
-        if (data.expenses?.length) await db.expenses.bulkAdd(data.expenses);
-        if (data.loans?.length) await db.loans.bulkAdd(data.loans);
-        if (data.loanInstallments?.length) await db.loanInstallments.bulkAdd(data.loanInstallments);
-        if (data.loanPayments?.length) await db.loanPayments.bulkAdd(data.loanPayments);
-        if (data.stockLogs?.length) await db.stockLogs.bulkAdd(data.stockLogs);
-        if (data.categories?.length) await db.categories.bulkAdd(data.categories);
-        if (data.brands?.length) await db.brands.bulkAdd(data.brands);
-        if (data.coupons?.length) await db.coupons.bulkAdd(data.coupons);
-        if (data.settings?.length) {
-          await db.settings.clear();
-          await db.settings.bulkAdd(data.settings);
-        }
-      } else {
-        if (data.products?.length) await db.products.bulkAdd(data.products.map((p: any) => { const copy = { ...p }; delete copy.id; return copy; }));
-        if (data.customers?.length) await db.customers.bulkAdd(data.customers.map((c: any) => { const copy = { ...c }; delete copy.id; return copy; }));
-        if (data.suppliers?.length) await db.suppliers.bulkAdd(data.suppliers.map((s: any) => { const copy = { ...s }; delete copy.id; return copy; }));
-        if (data.invoices?.length) await db.invoices.bulkAdd(data.invoices.map((i: any) => { const copy = { ...i }; delete copy.id; return copy; }));
-        if (data.expenses?.length) await db.expenses.bulkAdd(data.expenses.map((e: any) => { const copy = { ...e }; delete copy.id; return copy; }));
-        if (data.loans?.length) await db.loans.bulkAdd(data.loans.map((l: any) => { const copy = { ...l }; delete copy.id; return copy; }));
-        if (data.coupons?.length) await db.coupons.bulkAdd(data.coupons.map((cp: any) => { const copy = { ...cp }; delete copy.id; return copy; }));
-      }
+      const preferencesUpdated = await restoreDatabaseBackup(importSnapshot.backup);
 
       await db.backupLogs.add({
         type: 'import',
         date: Date.now(),
         size: 0,
         status: 'success',
-        notes: `Restored snapshot (${restoreMode}) - ${importSnapshot.fileName}`,
+        notes: `Restored full snapshot - ${importSnapshot.fileName}`,
       });
 
-      toast.success('Database restored successfully! Reloading...');
+      if (preferencesUpdated) toast.success('Database restored successfully! Reloading...');
+      else toast.warning('Business data restored. Browser preferences could not be restored.');
       setTimeout(() => {
         window.location.reload();
       }, 1000);
@@ -512,6 +447,7 @@ export default function SettingsPage() {
           <TabsTrigger value="appearance" className="flex items-center gap-1.5"><Palette className="h-4 w-4" /> Themes & Dark Mode</TabsTrigger>
           <TabsTrigger value="security" className="flex items-center gap-1.5"><Shield className="h-4 w-4" /> Security & Loyalty</TabsTrigger>
           <TabsTrigger value="database" className="flex items-center gap-1.5"><Database className="h-4 w-4" /> System & Backup</TabsTrigger>
+          <TabsTrigger value="legal" className="flex items-center gap-1.5"><FileText className="h-4 w-4" /> Privacy & License</TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Company Info */}
@@ -1061,18 +997,18 @@ export default function SettingsPage() {
                     Themes & Dark Mode Appearance
                   </CardTitle>
                   <CardDescription className="mt-1">
-                    Choose your preferred workspace aesthetic. Select <strong>Pure Black (OLED)</strong> for a 100% true pitch-black background (#000000) with crisp inverted text, or choose Clean Light or Midnight Navy.
+                    Choose a warm paper workspace, a charcoal dark theme, or a deep forest dark theme. System mode follows your device preference.
                   </CardDescription>
                 </div>
                 <Badge variant="outline" className="hidden sm:inline-flex py-1 px-3 border-primary/30 text-primary font-bold text-xs">
-                  Active: {formData.theme === 'dark' ? 'Pure Black' : formData.theme === 'light' ? 'Clean Light' : formData.theme === 'midnight' ? 'Midnight Navy' : 'System'}
+                  Active: {formData.theme === 'dark' ? 'Warm Charcoal' : formData.theme === 'light' ? 'Field & Ledger' : formData.theme === 'midnight' ? 'Deep Forest' : 'System'}
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Theme Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. Pure Black (OLED) */}
+                {/* 1. Warm Charcoal */}
                 <div
                   onClick={() => {
                     updateForm({ theme: 'dark' });
@@ -1080,7 +1016,7 @@ export default function SettingsPage() {
                     const root = document.documentElement;
                     root.classList.add('dark');
                     root.classList.remove('theme-midnight');
-                    toast.success('Pure Black (OLED) theme enabled!');
+                    toast.success('Warm Charcoal theme enabled!');
                   }}
                   className={`group relative p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 overflow-hidden ${
                     formData.theme === 'dark'
@@ -1090,19 +1026,19 @@ export default function SettingsPage() {
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-black border border-zinc-800 text-white shadow-xs">
+                      <div className="p-2 rounded-xl bg-[#222822] border border-[#394239] text-white shadow-xs">
                         <Moon className="h-4 w-4" />
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
-                          Pure Black (OLED)
+                          Warm Charcoal
                           {formData.theme === 'dark' && (
                             <span className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <Check className="h-2.5 w-2.5" /> Selected
                             </span>
                           )}
                         </h4>
-                        <span className="text-[11px] text-muted-foreground">True #000000 Pitch Black</span>
+                        <span className="text-[11px] text-muted-foreground">Soft charcoal with muted green accents</span>
                       </div>
                     </div>
                     <Badge className="text-[10px] bg-primary text-white font-bold">
@@ -1111,22 +1047,22 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Visual Miniature UI Mockup */}
-                  <div className="rounded-xl border border-zinc-800 bg-black p-3 space-y-2 shadow-inner font-sans">
-                    <div className="flex items-center justify-between border-b border-zinc-900 pb-1.5">
+                  <div className="rounded-xl border border-[#394239] bg-[#191d19] p-3 space-y-2 shadow-inner font-sans">
+                    <div className="flex items-center justify-between border-b border-[#394239] pb-1.5">
                       <div className="flex items-center gap-1.5">
                         <div className="h-2.5 w-2.5 rounded-full bg-red-500/60" />
                         <div className="h-2.5 w-2.5 rounded-full bg-yellow-500/60" />
                         <div className="h-2.5 w-2.5 rounded-full bg-green-500/60" />
                         <span className="text-[10px] font-mono font-bold text-zinc-400 ml-1">InvoicePro</span>
                       </div>
-                      <span className="text-[9px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">OLED BLACK</span>
+                      <span className="text-[9px] font-bold text-[#a4c1a7] bg-[#2d382e] px-1.5 py-0.5 rounded">CHARCOAL</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <div className="p-2 rounded-lg bg-[#09090b] border border-zinc-800">
+                      <div className="p-2 rounded-lg bg-[#222822] border border-[#394239]">
                         <div className="text-[9px] text-zinc-400">Total Sales</div>
                         <div className="text-xs font-black text-white font-mono mt-0.5">₹1,84,200</div>
                       </div>
-                      <div className="p-2 rounded-lg bg-[#09090b] border border-zinc-800">
+                      <div className="p-2 rounded-lg bg-[#222822] border border-[#394239]">
                         <div className="text-[9px] text-zinc-400">Received</div>
                         <div className="text-xs font-black text-emerald-400 font-mono mt-0.5">₹1,50,000</div>
                       </div>
@@ -1134,7 +1070,7 @@ export default function SettingsPage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                    Zero blue tint. 100% deep neutral black background with crisp inverted typography and high-contrast charcoal cards. Saves power on AMOLED displays.
+                    A low-glare dark workspace with warm charcoal surfaces and forest-green highlights.
                   </p>
                 </div>
 
@@ -1145,7 +1081,7 @@ export default function SettingsPage() {
                     setStoreSettings({ theme: 'light' });
                     const root = document.documentElement;
                     root.classList.remove('dark', 'theme-midnight');
-                    toast.success('Clean Light theme enabled!');
+                    toast.success('Field & Ledger theme enabled!');
                   }}
                   className={`group relative p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 overflow-hidden ${
                     formData.theme === 'light'
@@ -1160,7 +1096,7 @@ export default function SettingsPage() {
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
-                          Clean Light
+                          Field & Ledger
                           {formData.theme === 'light' && (
                             <span className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <Check className="h-2.5 w-2.5" /> Selected
@@ -1184,7 +1120,7 @@ export default function SettingsPage() {
                         <div className="h-2.5 w-2.5 rounded-full bg-slate-400" />
                         <span className="text-[10px] font-mono font-bold text-slate-700 ml-1">InvoicePro</span>
                       </div>
-                      <span className="text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">LIGHT</span>
+                      <span className="text-[9px] font-bold text-[#35634b] bg-[#e7eee7] px-1.5 py-0.5 rounded">LIGHT</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <div className="p-2 rounded-lg bg-white border border-slate-200 shadow-2xs">
@@ -1199,18 +1135,18 @@ export default function SettingsPage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                    Classic high-legibility daylight mode with crisp cards, subtle borders, and soft sapphire brand accents. Optimal for bright daylight environments.
+                    Warm paper surfaces with clear borders and forest-green actions for a calm, readable workday.
                   </p>
                 </div>
 
-                {/* 3. Midnight Navy */}
+                {/* 3. Deep Forest */}
                 <div
                   onClick={() => {
                     updateForm({ theme: 'midnight' });
                     setStoreSettings({ theme: 'midnight' });
                     const root = document.documentElement;
                     root.classList.add('dark', 'theme-midnight');
-                    toast.success('Midnight Navy theme enabled!');
+                    toast.success('Deep Forest theme enabled!');
                   }}
                   className={`group relative p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200 overflow-hidden ${
                     formData.theme === 'midnight'
@@ -1220,51 +1156,51 @@ export default function SettingsPage() {
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-[#0b1c30] border border-blue-900/40 text-blue-300 shadow-xs">
+                      <div className="p-2 rounded-xl bg-[#202d23] border border-[#39483b] text-[#a4c1a7] shadow-xs">
                         <Palette className="h-4 w-4" />
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
-                          Midnight Navy
+                          Deep Forest
                           {formData.theme === 'midnight' && (
                             <span className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <Check className="h-2.5 w-2.5" /> Selected
                             </span>
                           )}
                         </h4>
-                        <span className="text-[11px] text-muted-foreground">Deep Navy Blue Dark</span>
+                        <span className="text-[11px] text-muted-foreground">Deep green with sage highlights</span>
                       </div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-bold border-blue-500/30 text-blue-400">
-                      Navy Slate
+                    <Badge variant="outline" className="text-[10px] font-bold border-primary/30 text-primary">
+                      Forest
                     </Badge>
                   </div>
 
                   {/* Visual Miniature UI Mockup */}
-                  <div className="rounded-xl border border-blue-900/60 bg-[#0b1c30] p-3 space-y-2 shadow-inner font-sans">
-                    <div className="flex items-center justify-between border-b border-blue-900/60 pb-1.5">
+                  <div className="rounded-xl border border-[#39483b] bg-[#17221a] p-3 space-y-2 shadow-inner font-sans">
+                    <div className="flex items-center justify-between border-b border-[#39483b] pb-1.5">
                       <div className="flex items-center gap-1.5">
-                        <div className="h-2.5 w-2.5 rounded-full bg-blue-400/60" />
-                        <div className="h-2.5 w-2.5 rounded-full bg-blue-400/60" />
-                        <div className="h-2.5 w-2.5 rounded-full bg-blue-400/60" />
-                        <span className="text-[10px] font-mono font-bold text-blue-300 ml-1">InvoicePro</span>
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#a4c1a7]/60" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#a4c1a7]/60" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#a4c1a7]/60" />
+                        <span className="text-[10px] font-mono font-bold text-[#c1d4c0] ml-1">InvoicePro</span>
                       </div>
-                      <span className="text-[9px] font-bold text-blue-300 bg-blue-950/80 px-1.5 py-0.5 rounded border border-blue-800/40">NAVY</span>
+                      <span className="text-[9px] font-bold text-[#c1d4c0] bg-[#29372c] px-1.5 py-0.5 rounded border border-[#39483b]">FOREST</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <div className="p-2 rounded-lg bg-[#152438] border border-blue-900/50">
-                        <div className="text-[9px] text-blue-300/80">Total Sales</div>
-                        <div className="text-xs font-black text-blue-100 font-mono mt-0.5">₹1,84,200</div>
+                      <div className="p-2 rounded-lg bg-[#202d23] border border-[#39483b]">
+                        <div className="text-[9px] text-[#b0bdb0]">Total Sales</div>
+                        <div className="text-xs font-black text-[#e9efe7] font-mono mt-0.5">₹1,84,200</div>
                       </div>
-                      <div className="p-2 rounded-lg bg-[#152438] border border-blue-900/50">
-                        <div className="text-[9px] text-blue-300/80">Received</div>
+                      <div className="p-2 rounded-lg bg-[#202d23] border border-[#39483b]">
+                        <div className="text-[9px] text-[#b0bdb0]">Received</div>
                         <div className="text-xs font-black text-emerald-400 font-mono mt-0.5">₹1,50,000</div>
                       </div>
                     </div>
                   </div>
 
                   <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                    Rich dark navy slate tones (#0b1c30) for users who prefer dark blue ambient workspace illumination.
+                    A deeper evergreen background and sage highlights for a softer, low-light work environment.
                   </p>
                 </div>
 
@@ -1326,7 +1262,7 @@ export default function SettingsPage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                    Automatically switches between Clean Light and Pure Black when your operating system changes between daylight and night mode.
+                    Automatically follows your operating system&apos;s light or dark preference.
                   </p>
                 </div>
               </div>
@@ -1355,10 +1291,10 @@ export default function SettingsPage() {
                   <div className="space-y-1">
                     <CardTitle className="flex items-center gap-2">
                       <Shield className="h-5 w-5 text-indigo-500" />
-                      Role-Based Access: Staff Cashier vs Admin Owner
+                      Local Screen Prompts
                     </CardTitle>
                     <CardDescription>
-                      Lock sensitive business metrics, profit margins, and critical invoice actions behind an Owner PIN.
+                      Add a local screen prompt before revealing profit metrics or changing invoice status. This is not device authentication or data encryption.
                     </CardDescription>
                   </div>
                   <Switch
@@ -1371,19 +1307,21 @@ export default function SettingsPage() {
                 <div className="p-4 rounded-xl border border-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-3">
                   <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-semibold text-sm">
                     <Key className="h-4 w-4" />
-                    <span>Owner / Admin Security PIN</span>
+                    <span>Local Owner PIN</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <Input
                       type="password"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       maxLength={6}
                       value={formData.staffPin || ''}
                       onChange={(e) => updateForm({ staffPin: e.target.value })}
-                      placeholder="e.g. 1234"
+                      placeholder="4 to 6 digits"
                       className="font-mono text-center tracking-widest text-lg max-w-[180px]"
                     />
                     <span className="text-xs text-muted-foreground">
-                      Default: <strong>1234</strong>. 4-6 digits recommended.
+                      Use 4 to 6 digits. This PIN is stored in this browser and does not secure data from device or browser access.
                     </span>
                   </div>
                 </div>
@@ -1391,26 +1329,21 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-lg border border-border bg-card space-y-1">
                     <div className="font-bold flex items-center gap-1.5 text-foreground">
-                      <Lock className="h-3.5 w-3.5 text-rose-500" /> What Cashiers CANNOT Do
+                      <Lock className="h-3.5 w-3.5 text-primary" /> Prompts currently cover
                     </div>
                     <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                      <li>Cannot view Gross & Net Profit Margins on Reports</li>
-                      <li>Cannot cancel or permanently delete existing bills</li>
-                      <li>Cannot alter company GSTIN, bank details, or settings</li>
-                      <li>Cannot wipe local database records</li>
+                      <li>Profit metrics in Reports</li>
+                      <li>Invoice cancellation and permanent deletion</li>
                     </ul>
                   </div>
 
-                  <div className="p-3 rounded-lg border border-border bg-card space-y-1">
+                  <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-1">
                     <div className="font-bold flex items-center gap-1.5 text-foreground">
-                      <Unlock className="h-3.5 w-3.5 text-emerald-500" /> What Cashiers CAN Do
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" /> Important limitation
                     </div>
-                    <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                      <li>Fast retail billing via ⚡ POS Express Counter Mode</li>
-                      <li>Plug-and-play barcode scanning with instant cart +1</li>
-                      <li>Print 58mm/80mm thermal receipts with dynamic UPI QR</li>
-                      <li>Accept Cash, UPI, Card payments and hold/recall bills</li>
-                    </ul>
+                    <p className="text-muted-foreground">
+                      This is a convenience prompt only. Settings and database wipe actions are not role-restricted; anyone with browser access can inspect or change local data. Do not use it as account security on a shared device.
+                    </p>
                   </div>
                 </div>
               </CardContent>
@@ -1475,7 +1408,7 @@ export default function SettingsPage() {
                 <div className="p-3.5 rounded-xl border border-amber-500/20 bg-amber-50/40 dark:bg-amber-950/20 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
                   <Sparkles className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
-                    <strong>Automated Counter & Invoice Integration:</strong> Points are automatically credited to the customer&apos;s phone/profile upon bill generation in POS Counter Mode. Cashiers can apply points with 1 click to grant an instant rupee discount.
+                    <strong>Invoice-linked loyalty:</strong> Points are credited to the customer&apos;s profile when an invoice is created. Apply points to grant a rupee discount.
                   </div>
                 </div>
               </CardContent>
@@ -1490,10 +1423,10 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Database className="h-5 w-5 text-blue-500" />
-                  Full Database Snapshot Backup & Safe Restore
+                  Full Database Backup & Restore
                 </CardTitle>
                 <CardDescription>
-                  1-click automated complete snapshot containing all 13 database collections (Invoices, Customers, Products, Suppliers, Loans, EMIs, Coupons, Stock Logs, and Settings).
+                  Export every business collection, then restore it as one validated, all-or-nothing operation. Backups include invoices, customers, products, suppliers, expenses, inventory history, loans, installments, coupons, categories, brands, and settings.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -1504,7 +1437,10 @@ export default function SettingsPage() {
                       <Download className="h-4 w-4" /> Complete Snapshot Backup
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Packages your entire database into an encrypted, portable JSON snapshot with zero data loss. Save to local drive, Google Drive, or pendrive.
+                      Creates a portable JSON snapshot. Store a copy somewhere outside this browser, such as a separate drive or managed cloud folder.
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      This file is not encrypted and contains customer and financial records. Keep it in a private location.
                     </p>
                     <Button onClick={handleExportDB} className="w-full flex items-center justify-center gap-2 font-bold shadow-xs">
                       <Download className="h-4 w-4" /> Download Complete Backup (.json)
@@ -1517,7 +1453,7 @@ export default function SettingsPage() {
                       <Upload className="h-4 w-4" /> Safe Database Restore
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Restore from an InvoicePro backup. Preview table counts before applying and choose between Clean Replacement or Merging records.
+                      Check the collection counts, then replace the local business data with the selected backup. The restore rolls back completely if any write fails.
                     </p>
                     <input
                       type="file"
@@ -1536,6 +1472,148 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
+                {/* Desktop Auto-Backup Folder & Hardware Printers */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-border p-4 space-y-3 bg-muted/20">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold flex items-center gap-1.5">
+                        <FolderOpen className="h-4 w-4 text-primary" />
+                        24h Auto-Backup &amp; Monthly Archive Folder
+                      </h4>
+                      <Badge variant="outline" className="text-[10px]">
+                        {isDesktopApp ? 'Desktop Auto-Sync' : 'Desktop App Feature'}
+                      </Badge>
+                    </div>
+                    {isDesktopApp ? (
+                      <>
+                        <div className="text-[11px] font-mono bg-background border rounded-lg p-2 break-all text-foreground">
+                          {desktopBackupFolder || 'Not configured yet'}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground space-y-0.5">
+                          <div>Last 24h Backup: {lastDailyBackupAt ? new Date(lastDailyBackupAt).toLocaleString() : 'Pending'}</div>
+                          <div>Monthly Archive Cycle: {lastMonthlyMonth || 'Current month'}</div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              const res = await getDesktopApi()?.selectBackupFolder();
+                              if (res && !res.canceled) {
+                                setDesktopBackupFolder(res.config.backupFolder);
+                                toast.success(`Backup folder updated: ${res.config.backupFolder}`);
+                              }
+                            }}
+                            className="text-xs gap-1.5"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" /> Change Folder
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => getDesktopApi()?.openBackupFolder()}
+                            className="text-xs gap-1.5"
+                          >
+                            Open Folder
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              const res = await runManualFolderBackup();
+                              if (res.ok) {
+                                setLastDailyBackupAt(Date.now());
+                                toast.success(res.message);
+                              } else {
+                                toast.error(res.message);
+                              }
+                            }}
+                            className="text-xs gap-1.5"
+                          >
+                            <HardDriveDownload className="h-3.5 w-3.5" /> Save to Folder Now
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        In the offline Windows desktop app, InvoicePro automatically creates a local folder for 24-hour backups, monthly growth archives, and pre-update snapshots.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-border p-4 space-y-3 bg-muted/20">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold flex items-center gap-1.5">
+                        <Printer className="h-4 w-4 text-primary" />
+                        Printers &amp; Barcode Scanner Hardware
+                      </h4>
+                      <Badge variant="outline" className="text-[10px]">Multi-Device</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Connect dedicated Barcode Label printers, 58mm/80mm Receipt printers, A4 Laser printers, and USB/Bluetooth/Serial Barcode Scanners.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setHardwareModalOpen(true)}
+                      className="text-xs gap-1.5 font-semibold"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" /> Configure Printers &amp; Scanner
+                    </Button>
+                  </div>
+                </div>
+
+                {monthlyPreview && (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold flex items-center gap-1.5">
+                        <TrendingUp className="h-4 w-4 text-emerald-600" />
+                        Last Month Business Summary ({monthlyPreview.monthLabel})
+                      </h4>
+                      <Badge variant="outline" className="text-[10px]">
+                        {monthlyPreview.invoiceCount} Invoices
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="p-2 rounded-lg bg-background border">
+                        <span className="text-muted-foreground block text-[10px]">Revenue</span>
+                        <span className="font-mono font-bold">{formatCurrency(monthlyPreview.revenue)}</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-background border">
+                        <span className="text-muted-foreground block text-[10px]">Net Profit</span>
+                        <span className="font-mono font-bold">{formatCurrency(monthlyPreview.netProfit)}</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-background border">
+                        <span className="text-muted-foreground block text-[10px]">GST Collected</span>
+                        <span className="font-mono font-bold">{formatCurrency(monthlyPreview.gstCollected)}</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-background border">
+                        <span className="text-muted-foreground block text-[10px]">Top Product</span>
+                        <span className="font-semibold truncate block">{monthlyPreview.topProductName}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <h4 className="text-sm font-semibold">Recent backup activity</h4>
+                    <span className="text-xs text-muted-foreground">{recentBackupLogs.length ? `${recentBackupLogs.length} latest actions` : 'No backups yet'}</span>
+                  </div>
+                  {recentBackupLogs.length ? (
+                    <div className="divide-y divide-border">
+                      {recentBackupLogs.map(log => (
+                        <div key={log.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                          <span className="font-medium">{log.type === 'export' ? 'Backup exported' : 'Backup restored'}</span>
+                          <span className="text-muted-foreground">{new Date(log.date).toLocaleString()}</span>
+                          <span className={log.status === 'success' ? 'text-primary' : 'text-destructive'}>{log.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Download a backup and save it outside this browser. Browser storage can be cleared or lost with the device.</p>
+                  )}
+                </div>
+
                 <div className="border-t pt-4">
                   <h4 className="text-sm font-semibold text-rose-500 mb-2 flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4" /> Danger Zone
@@ -1551,6 +1629,133 @@ export default function SettingsPage() {
             </Card>
           </div>
         </TabsContent>
+
+        {/* Tab 7: Privacy Policy, Agreement & License */}
+        <TabsContent value="legal">
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Lock className="h-5 w-5 text-emerald-600" />
+                  100% Offline Software &amp; Privacy Policy
+                </CardTitle>
+                <CardDescription>
+                  InvoicePro is built as a local-first Windows desktop application. Your business records stay exclusively on your computer.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm text-muted-foreground leading-relaxed">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-xl border bg-muted/30 space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Localhost Only
+                    </div>
+                    <p className="text-xs">
+                      Runs an embedded local server bound strictly to 127.0.0.1 with outbound network requests blocked inside the app.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl border bg-muted/30 space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Zero Telemetry
+                    </div>
+                    <p className="text-xs">
+                      No analytics, tracking, cloud sync, user accounts, or license verification calls are ever made.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl border bg-muted/30 space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Local Data Ownership
+                    </div>
+                    <p className="text-xs">
+                      Invoices, GST summaries, customers, inventory, and loans are stored locally in your Windows user profile.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border p-4 space-y-2 text-xs">
+                  <h4 className="font-semibold text-sm text-foreground">Privacy Policy &amp; Offline Data Agreement</h4>
+                  <p>
+                    1. <strong>No Data Collection:</strong> InvoicePro authors and contributors never collect, transmit, store, or access your store info, GSTIN, invoices, customer records, or financial data.
+                  </p>
+                  <p>
+                    2. <strong>Unencrypted Local Storage:</strong> Local IndexedDB records and exported backups (JSON, Excel, PDF) are not encrypted by the app. Protect your Windows account and store backup files securely.
+                  </p>
+                  <p>
+                    3. <strong>Optional WhatsApp Links:</strong> Clicking a WhatsApp share button is completely optional and opens <code>wa.me</code> in your default external browser, which requires internet access.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-primary" />
+                  End User License Agreement (EULA) &amp; MIT License
+                </CardTitle>
+                <CardDescription>
+                  Free &amp; Open-Source Software — Copyright © 2026 InvoicePro Contributors
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs text-muted-foreground leading-relaxed">
+                <div className="rounded-xl border p-4 space-y-2">
+                  <h4 className="font-semibold text-sm text-foreground">End User Agreement</h4>
+                  <p>
+                    You may install and use InvoicePro on any personal or commercial Windows computer without fees, subscriptions, or activation keys. You are solely responsible for verifying GST calculations, tax filings, and maintaining regular local backups.
+                  </p>
+                </div>
+                <pre className="whitespace-pre-wrap font-mono text-[11px] p-4 rounded-xl border bg-muted/30 text-foreground/90 leading-relaxed">
+{`MIT License
+
+Copyright (c) 2026 Tushar Jain & InvoicePro Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`}
+                </pre>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5 text-primary" />
+                  About the Author
+                </CardTitle>
+                <CardDescription>
+                  Created and maintained by Tushar Jain
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs text-muted-foreground leading-relaxed">
+                <p>
+                  <strong className="text-foreground">Developer:</strong> Tushar Jain
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 text-primary" />
+                  <strong className="text-foreground">Website:</strong>{' '}
+                  <span className="font-mono text-primary">https://Tusharjain.in</span>
+                </p>
+                <p>
+                  <strong className="text-foreground">Source Code:</strong>{' '}
+                  <span className="font-mono">https://github.com/Tusharjain-19/Invoice-Pro</span>
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
       </Tabs>
 
       {/* Safe Restore Preview Dialog */}
@@ -1561,8 +1766,8 @@ export default function SettingsPage() {
               <Upload className="h-5 w-5 text-emerald-500" />
               Restore Database Snapshot
             </DialogTitle>
-            <DialogDescription>
-              Review the records found in <strong>{importSnapshot?.fileName}</strong> before proceeding.
+              <DialogDescription>
+              Review the records found in <strong>{importSnapshot?.fileName}</strong>. Restoring replaces the current business data.
             </DialogDescription>
           </DialogHeader>
 
@@ -1570,69 +1775,36 @@ export default function SettingsPage() {
             <div className="space-y-4 py-2">
               <div className="flex items-center justify-between text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg border">
                 <span>File Size: <strong>{importSnapshot.fileSize}</strong></span>
-                {importSnapshot.exportedAt && (
-                  <span>Exported: <strong>{new Date(importSnapshot.exportedAt).toLocaleDateString()}</strong></span>
+                {importSnapshot.backup.exportedAt && (
+                  <span>Exported: <strong>{new Date(importSnapshot.backup.exportedAt).toLocaleDateString()}</strong></span>
                 )}
               </div>
 
               {/* Table breakdown stats */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <div className="p-2.5 rounded-xl border bg-card">
-                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.counts.invoices}</div>
+                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.backup.counts.invoices}</div>
                   <div className="text-[11px] text-muted-foreground">Invoices</div>
                 </div>
                 <div className="p-2.5 rounded-xl border bg-card">
-                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.counts.products}</div>
+                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.backup.counts.products}</div>
                   <div className="text-[11px] text-muted-foreground">Products</div>
                 </div>
                 <div className="p-2.5 rounded-xl border bg-card">
-                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.counts.customers}</div>
+                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.backup.counts.customers}</div>
                   <div className="text-[11px] text-muted-foreground">Customers</div>
                 </div>
                 <div className="p-2.5 rounded-xl border bg-card">
-                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.counts.loans}</div>
+                  <div className="text-lg font-bold font-mono text-foreground">{importSnapshot.backup.counts.loans}</div>
                   <div className="text-[11px] text-muted-foreground">Loans / EMI</div>
                 </div>
               </div>
+              <p className="text-xs text-muted-foreground text-center">
+                {BACKUP_TABLES.length} collections · {Object.values(importSnapshot.backup.counts).reduce((total, count) => total + count, 0).toLocaleString()} records
+              </p>
 
-              {/* Restore Mode Selection */}
-              <div className="space-y-2 pt-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Choose Restore Strategy</Label>
-                <div className="grid grid-cols-1 gap-2">
-                  <div
-                    onClick={() => setRestoreMode('clean')}
-                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                      restoreMode === 'clean'
-                        ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/30 ring-1 ring-emerald-500'
-                        : 'border-border hover:bg-muted/30'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-foreground">Clean Snapshot Restore (Recommended)</span>
-                      {restoreMode === 'clean' && <Check className="h-4 w-4 text-emerald-500" />}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Overwrites existing tables with this exact backup. Guarantees 0% data corruption and identical relation mapping.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setRestoreMode('merge')}
-                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                      restoreMode === 'merge'
-                        ? 'border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 ring-1 ring-blue-500'
-                        : 'border-border hover:bg-muted/30'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-foreground">Merge & Append</span>
-                      {restoreMode === 'merge' && <Check className="h-4 w-4 text-blue-500" />}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Keeps existing current records and appends imported records as new items.
-                    </p>
-                  </div>
-                </div>
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+                This replaces all current business records in this browser. Export a backup of the current data first if you may need it later.
               </div>
             </div>
           )}
@@ -1644,7 +1816,7 @@ export default function SettingsPage() {
             <Button
               onClick={handleExecuteRestore}
               disabled={isRestoring}
-              className="font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="font-semibold"
             >
               {isRestoring ? 'Restoring Database...' : 'Restore Database Now'}
             </Button>

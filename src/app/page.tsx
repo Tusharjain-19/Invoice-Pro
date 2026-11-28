@@ -904,10 +904,10 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Top Header Bar with Actions & Period Filter */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card/60 p-4 rounded-2xl border border-border/40 backdrop-blur-md">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border shadow-sm">
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">Business Dashboard</h2>
-          <p className="text-xs text-muted-foreground/80 font-medium">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">Business overview</h2>
+          <p className="text-sm text-muted-foreground mt-1">
             Real-time financial matrices, GST tax compliance, and operations ledger
           </p>
         </div>
@@ -984,7 +984,7 @@ export default function DashboardPage() {
             {/* Row 1, Card 3: Card */}
             <div className="bg-card/70 border border-cyan-500/20 rounded-xl p-3 shadow-xs hover:border-cyan-500/40 transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold">
-                <span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-cyan-500" /> Card / POS</span>
+                <span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-cyan-500" /> Card terminal</span>
                 <span className="text-[10px] font-mono text-cyan-500 font-bold">{paymentChannelSummary.card.count} bills</span>
               </div>
               <div className="mt-1.5">

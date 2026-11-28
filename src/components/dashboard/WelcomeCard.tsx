@@ -3,7 +3,7 @@
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, Package, Wallet, Upload, Sparkles, IndianRupee, Calendar } from 'lucide-react';
+import { FileText, Package, Wallet, Upload, IndianRupee, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -17,10 +17,8 @@ export function WelcomeCard({ companyName, financialYear, todaySales }: WelcomeC
   const currentDate = formatDate(Date.now());
 
   return (
-    <Card className="border-0 rounded-xl bg-primary text-white shadow-xl shadow-primary/10 overflow-hidden relative group">
-      {/* Abstract circles design - pointer-events-none so they never block clicks */}
-      <div className="pointer-events-none absolute top-0 right-0 w-80 h-80 bg-white/5 rounded-full -translate-y-10 translate-x-10 blur-2xl" />
-      <div className="pointer-events-none absolute bottom-0 right-1/4 w-48 h-48 bg-white/5 rounded-full translate-y-10 blur-xl" />
+    <Card className="border border-primary/15 rounded-2xl bg-primary text-white shadow-sm overflow-hidden relative">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-[#c28a4c]" />
 
       <CardContent className="p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
         <div className="space-y-3.5">
@@ -74,8 +72,8 @@ export function WelcomeCard({ companyName, financialYear, todaySales }: WelcomeC
         </div>
 
         {/* Large stat panel */}
-        <div className="bg-white/10 border border-white/15 p-5 rounded-lg backdrop-blur-md flex items-center gap-4.5 w-full md:w-auto shrink-0 md:min-w-55">
-          <div className="p-3 bg-white/15 text-white rounded-md shadow-inner">
+        <div className="bg-white/10 border border-white/20 p-5 rounded-xl flex items-center gap-4.5 w-full md:w-auto shrink-0 md:min-w-55">
+          <div className="p-3 bg-white/10 text-white rounded-lg">
             <IndianRupee className="h-6.5 w-6.5" />
           </div>
           <div className="space-y-0.5">

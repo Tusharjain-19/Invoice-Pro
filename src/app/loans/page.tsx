@@ -214,7 +214,7 @@ export default function LoansPage() {
 
     // Overdue EMIs
     const overdueEMIs = installments.filter(
-      (i) => i.status === 'overdue' || (i.status === 'pending' && i.dueDate < Date.now())
+      (i) => i.status !== 'cancelled' && (i.status === 'overdue' || (i.status === 'pending' && i.dueDate < Date.now()))
     );
     const overdueCount = overdueEMIs.length;
     const overdueAmount = overdueEMIs.reduce((sum, i) => sum + i.amount, 0);
@@ -266,7 +266,7 @@ export default function LoansPage() {
   const dueInstallments = useMemo(() => {
     const next15Days = Date.now() + 15 * 24 * 60 * 60 * 1000;
     return installments
-      .filter((i) => i.status !== 'paid' && i.dueDate <= next15Days)
+      .filter((i) => i.status !== 'paid' && i.status !== 'cancelled' && i.dueDate <= next15Days)
       .sort((a, b) => a.dueDate - b.dueDate)
       .map((inst) => {
         const loan = loans.find((l) => l.id === inst.loanId);
@@ -305,11 +305,11 @@ export default function LoansPage() {
 
     const upcoming = custInstallments.filter((i) => i.status === 'pending' && i.dueDate >= Date.now());
     const overdue = custInstallments.filter(
-      (i) => i.status === 'overdue' || (i.status === 'pending' && i.dueDate < Date.now())
+      (i) => i.status !== 'cancelled' && (i.status === 'overdue' || (i.status === 'pending' && i.dueDate < Date.now()))
     );
 
     const onTimePayments = custInstallments.filter((i) => i.status === 'paid' && (!i.lateFee || i.lateFee === 0)).length;
-    const totalDueOrPaid = custInstallments.filter((i) => i.status === 'paid' || i.dueDate < Date.now()).length;
+    const totalDueOrPaid = custInstallments.filter((i) => i.status === 'paid' || (i.status !== 'cancelled' && i.dueDate < Date.now())).length;
     const reliabilityScore = totalDueOrPaid > 0 ? Math.round((onTimePayments / totalDueOrPaid) * 100) : 100;
 
     return {
@@ -573,10 +573,11 @@ export default function LoansPage() {
   const handleCollectPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLoan || !selectedLoan.id) return;
+    const selectedLoanId = selectedLoan.id;
 
     const amount = parseFloat(collectAmount) || 0;
     const lateFee = parseFloat(collectLateFee) || 0;
-    if (amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(lateFee) || lateFee < 0) {
       toast.error('Please enter a valid collection amount');
       return;
     }
@@ -584,9 +585,18 @@ export default function LoansPage() {
     const toastId = toast.loading('Recording EMI collection...');
 
     try {
+      await db.transaction('rw', db.loans, db.loanPayments, db.loanInstallments, db.invoices, async () => {
+      const currentLoan = await db.loans.get(selectedLoanId);
+      if (!currentLoan || currentLoan.status === 'cancelled' || currentLoan.status === 'completed') {
+        throw new Error('This loan is no longer open for collections.');
+      }
+      if (amount > currentLoan.remainingAmount) {
+        throw new Error(`Collection cannot exceed the remaining balance of ${formatCurrency(currentLoan.remainingAmount)}.`);
+      }
+
       // 1. Write the payment log
       await db.loanPayments.add({
-        loanId: selectedLoan.id,
+        loanId: selectedLoanId,
         paymentDate: Date.now(),
         amountPaid: amount,
         paymentMode: collectMode,
@@ -598,12 +608,12 @@ export default function LoansPage() {
       // 2. Pay off installments chronologically
       const loanInsts = await db.loanInstallments
         .where('loanId')
-        .equals(selectedLoan.id)
+        .equals(selectedLoanId)
         .sortBy('installmentNo');
 
       let remaining = amount;
       for (const inst of loanInsts) {
-        if (inst.status !== 'paid' && remaining > 0) {
+        if (inst.status !== 'paid' && inst.status !== 'cancelled' && remaining > 0) {
           const installmentDue = inst.amount + (inst.lateFee || 0);
 
           if (remaining >= installmentDue) {
@@ -625,13 +635,13 @@ export default function LoansPage() {
       }
 
       // 3. Update Loan account status & balances
-      const updatedPaid = selectedLoan.paidAmount + amount;
-      const updatedRemaining = Math.max(0, selectedLoan.remainingAmount - amount);
+      const updatedPaid = currentLoan.paidAmount + amount;
+      const updatedRemaining = Math.max(0, currentLoan.remainingAmount - amount);
       const isDone = updatedRemaining <= 0;
 
       const refreshedInsts = await db.loanInstallments
         .where('loanId')
-        .equals(selectedLoan.id)
+        .equals(selectedLoanId)
         .toArray();
 
       const nextInst = refreshedInsts
@@ -644,7 +654,7 @@ export default function LoansPage() {
         nextStatus = 'overdue';
       }
 
-      await db.loans.update(selectedLoan.id, {
+      await db.loans.update(currentLoan.id!, {
         paidAmount: updatedPaid,
         remainingAmount: updatedRemaining,
         nextDueDate,
@@ -668,6 +678,7 @@ export default function LoansPage() {
           });
         }
       }
+      });
 
       setIsCollectOpen(false);
       setCollectAmount('');
@@ -1213,7 +1224,7 @@ export default function LoansPage() {
                               >
                                 Schedule
                               </Button>
-                              {loan.status !== 'completed' && (
+                              {(loan.status === 'active' || loan.status === 'overdue') && (
                                 <>
                                   <Button
                                     variant="outline"
@@ -2075,12 +2086,14 @@ export default function LoansPage() {
                           className={`text-[9px] font-bold capitalize ${
                             inst.status === 'paid'
                               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                              : inst.status === 'cancelled'
+                              ? 'bg-muted text-muted-foreground border-border'
                               : inst.dueDate < Date.now()
                               ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
                               : 'bg-muted text-muted-foreground'
                           }`}
                         >
-                          {inst.status === 'paid' ? 'Paid' : inst.dueDate < Date.now() ? 'Overdue' : 'Pending'}
+                          {inst.status === 'paid' ? 'Paid' : inst.status === 'cancelled' ? 'Cancelled' : inst.dueDate < Date.now() ? 'Overdue' : 'Pending'}
                         </Badge>
                       </td>
                       <td className="py-2.5 px-3 text-[10px] text-muted-foreground font-sans">

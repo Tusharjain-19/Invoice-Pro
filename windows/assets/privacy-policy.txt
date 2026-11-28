@@ -1,0 +1,77 @@
+InvoicePro - Privacy Policy & Offline Data Agreement
+====================================================
+
+Effective Date: November 2026
+Software  : InvoicePro Desktop for Windows (Free & Open Source, MIT License)
+Developer : Tushar Jain (https://Tusharjain.in)
+Repository: https://github.com/Tusharjain-19/Invoice-Pro
+
+PLEASE READ THIS PRIVACY POLICY CAREFULLY BEFORE INSTALLING INVOICEPRO.
+
+1. 100% OFFLINE & LOCAL-FIRST ARCHITECTURE
+------------------------------------------
+InvoicePro is built to operate completely offline on your Windows computer:
+
+  * Localhost Only: InvoicePro runs an embedded local application server
+    bound strictly to 127.0.0.1 (localhost). It never accepts incoming
+    connections from the network or internet.
+
+  * Outbound Network Blocking: The desktop shell actively blocks all
+    external web requests inside the application window. No internet
+    connection is required to install, launch, or use InvoicePro.
+
+  * Zero Telemetry or Analytics: InvoicePro contains no analytics SDKs,
+    crash reporters, usage trackers, license servers, or remote logging.
+
+
+2. DATA WE DO NOT COLLECT
+-------------------------
+Tushar Jain and InvoicePro contributors do NOT collect, transmit,
+store, sell, or have access to any of your information, including:
+
+  * Business details (Store Name, GSTIN, Address, Bank/UPI details)
+  * Invoices, quotations, purchase orders, or tax summaries
+  * Customer, supplier, product, stock, expense, or loan records
+  * Device identifiers, IP addresses, or usage statistics
+
+
+3. WHERE YOUR DATA IS STORED
+----------------------------
+All business data you create in InvoicePro stays solely on this computer:
+
+  * Embedded Database: Records are stored locally in IndexedDB inside your
+    Windows user profile (%APPDATA%\InvoicePro).
+
+  * Chosen Backup Folder (24h & Monthly Auto-Backups): InvoicePro asks you
+    to choose a local folder (default: Documents\InvoicePro) where automatic
+    24-hour JSON snapshots, monthly growth archives, and pre-update backups
+    are saved locally on your disk.
+
+  * Unencrypted Local Storage: The local database and exported backup files
+    are NOT encrypted by InvoicePro. You are responsible for securing your
+    Windows user account, BitLocker/disk encryption, and backup storage.
+
+
+4. UPDATES, UNINSTALL & DATA RETENTION
+--------------------------------------
+  * Safe Updates: Re-running the InvoicePro installer updates the software
+    in place, preserves your local database and backup folder, and saves
+    a pre-update safety copy before updating.
+
+  * Uninstalling InvoicePro: Uninstalling the software removes program
+    files and optionally removes cached runtime files. Your local business
+    database and chosen backup folder are preserved by default.
+
+
+5. OPTIONAL EXTERNAL FEATURE (WHATSAPP SHARING)
+-----------------------------------------------
+  * If you explicitly click a WhatsApp share button, InvoicePro asks
+    Windows to open a https://wa.me link in your default external browser.
+    That action is optional, requires internet access, and is governed by
+    WhatsApp's own Privacy Policy.
+
+
+6. ABOUT THE DEVELOPER & SOURCE CODE
+------------------------------------
+Created by Tushar Jain — https://Tusharjain.in
+Complete source code: https://github.com/Tusharjain-19/Invoice-Pro

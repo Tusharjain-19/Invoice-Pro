@@ -37,20 +37,20 @@ export function generateWhatsAppEmiMessage(params: EmiReminderParams): string {
   const bankIfsc = settings?.bankIfsc;
 
   const statusLine = isOverdue
-    ? `⚠️ *URGENT OVERDUE NOTICE* (Overdue by ${daysOverdue} days)`
-    : `🗓️ *Payment Due Notice* (Due Date: ${formatDate(dueDate)})`;
+    ? ` *URGENT OVERDUE NOTICE* (Overdue by ${daysOverdue} days)`
+    : ` *Payment Due Notice* (Due Date: ${formatDate(dueDate)})`;
 
   let message = `Hello *${customerName}*,\n\n`;
   message += `Greetings from *${companyName}*.\n\n`;
   message += `${statusLine}\n\n`;
   message += `This is a reminder regarding your EMI installment for Loan Account *${loanNumber}*.\n\n`;
-  message += `📋 *Installment Details:*\n`;
+  message += ` *Installment Details:*\n`;
   message += `• Installment: #${installmentNo}${totalInstallments ? ` of ${totalInstallments}` : ''}\n`;
   message += `• *Amount Due: ${formatCurrency(amountDue)}*\n`;
   message += `• Due Date: ${formatDate(dueDate)}\n\n`;
 
   // Payment Options
-  message += `💳 *How to Pay:*\n`;
+  message += ` *How to Pay:*\n`;
   if (upiId) {
     const upiLink = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(companyName)}&am=${amountDue}&cu=INR`;
     message += `• *UPI ID:* ${upiId}\n`;
@@ -79,7 +79,7 @@ export function openWhatsAppEmiReminder(phone: string | undefined, message: stri
   if (!phone) {
     // If no phone, still open WhatsApp web so user can search contact
     const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     return true;
   }
 
@@ -92,6 +92,6 @@ export function openWhatsAppEmiReminder(phone: string | undefined, message: stri
   }
 
   const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-  window.open(waUrl, '_blank');
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
   return true;
 }

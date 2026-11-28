@@ -420,7 +420,7 @@ export interface LoanInstallment {
   dueDate: number;
   amount: number;
   paidDate?: number;
-  status: 'pending' | 'paid' | 'overdue' | 'disputed' | 'rescheduled';
+  status: 'pending' | 'paid' | 'overdue' | 'disputed' | 'rescheduled' | 'cancelled';
   paymentMethod?: string;
   transactionReference?: string;
   lateFee: number;

@@ -1,0 +1,71 @@
+InvoicePro - End User License Agreement (EULA) & MIT License
+================================================================
+
+PLEASE READ THIS AGREEMENT CAREFULLY BEFORE INSTALLING INVOICEPRO.
+
+By clicking "I Agree", you accept the End User License Agreement and the
+MIT License terms below, and acknowledge how InvoicePro operates offline.
+
+
+1. ABOUT THE SOFTWARE & AUTHOR
+------------------------------
+Software  : InvoicePro (Offline GST Billing & Inventory Management)
+Developer : Tushar Jain
+Website   : https://Tusharjain.in
+Source    : https://github.com/Tusharjain-19/Invoice-Pro
+
+
+2. END USER LICENSE AGREEMENT (EULA)
+------------------------------------
+InvoicePro is free, open-source, fully offline GST billing and inventory
+software for Windows, distributed under the permissive MIT License.
+
+You are granted a worldwide, royalty-free, perpetual license to:
+  * Install and use InvoicePro on any number of personal or commercial
+    Windows computers without subscription fees or activation keys.
+  * Inspect, modify, redistribute, and create derivative works from the
+    source code in accordance with the MIT License reproduced below.
+
+
+3. OFFLINE SOFTWARE, UPDATES & LOCAL RESPONSIBILITY
+---------------------------------------------------
+  * InvoicePro runs completely offline on this computer using an embedded
+    local server (127.0.0.1) and local storage in your Windows profile.
+  * Installing a newer or same-version setup updates application files
+    without erasing your invoices, customers, inventory, or settings,
+    and automatically creates a pre-update safety backup.
+  * You are solely responsible for the accuracy of your GST calculations,
+    invoice filings, tax compliance, and keeping backups in your chosen
+    InvoicePro backup folder.
+
+
+4. NO WARRANTY & LIMITATION OF LIABILITY
+----------------------------------------
+This software is provided "AS IS", without warranty of any kind, express
+or implied. Neither Tushar Jain nor InvoicePro contributors shall be
+liable for any loss of data, business interruption, tax penalties, or
+other damages arising from the use of this software.
+
+
+5. MIT LICENSE
+==============
+
+Copyright (c) 2026 Tushar Jain & InvoicePro Contributors (https://Tusharjain.in)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

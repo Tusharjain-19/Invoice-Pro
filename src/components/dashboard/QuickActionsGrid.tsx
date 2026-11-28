@@ -11,7 +11,7 @@ import {
   UserPlus, 
   BarChart3,
   ArrowRight,
-  Zap
+  LayoutGrid,
 } from 'lucide-react';
 
 interface QuickActionItem {
@@ -80,7 +80,7 @@ export function QuickActionsGrid() {
       <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/40">
         <div className="flex items-center gap-2">
           <div className="p-2 bg-indigo-500/10 text-indigo-500 rounded-xl">
-            <Zap className="h-4.5 w-4.5" />
+            <LayoutGrid className="h-4.5 w-4.5" />
           </div>
           <div>
             <CardTitle className="text-base font-bold text-foreground">Quick Tools</CardTitle>

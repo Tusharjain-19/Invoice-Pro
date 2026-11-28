@@ -137,7 +137,11 @@ export default function ReportsPage() {
 
   const handleVerifyPin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const requiredPin = settings?.staffPin || '1234';
+    const requiredPin = settings?.staffPin;
+    if (!requiredPin) {
+      toast.error('Owner PIN is not configured. Set one in Settings before continuing.');
+      return;
+    }
     if (enteredPin.trim() === requiredPin.trim()) {
       setIsProfitRevealed(true);
       setShowPinModal(false);

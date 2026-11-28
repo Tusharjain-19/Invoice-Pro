@@ -122,19 +122,19 @@ export function CustomerKhataLedgerModal({
 
     const upiId = settings?.upiId || '';
     const upiLink = upiId && totals.netBalance > 0
-      ? `\n📲 *Pay Pending Dues via UPI*:\nupi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(settings?.companyName || 'Store')}&am=${totals.netBalance}&cu=INR\n`
+      ? `\n *Pay Pending Dues via UPI*:\nupi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(settings?.companyName || 'Store')}&am=${totals.netBalance}&cu=INR\n`
       : '';
 
-    const text = `Namaste *${customer.name}* ji,\n\nGreetings from *${settings?.companyName || 'Our Store'}*! 🙏\n\nHere is your official *Account Statement & Khata Summary*:\n\n` +
+    const text = `Namaste *${customer.name}* ji,\n\nGreetings from *${settings?.companyName || 'Our Store'}*! \n\nHere is your official *Account Statement & Khata Summary*:\n\n` +
       `• Total Billed Purchases: *${formatCurrency(totals.totalBilled)}*\n` +
       `• Total Payments Received: *${formatCurrency(totals.totalPaid)}*\n` +
       `• Outstanding Balance Due: *${formatCurrency(totals.netBalance)}*\n` +
       `• Loyalty Points Earned: *${customer.loyaltyPoints || 0} pts*\n` +
-      (totals.netBalance > 0 ? `\n⚠️ Kindly settle the balance due of *${formatCurrency(totals.netBalance)}*.${upiLink}\n` : '\n✓ Your account is fully settled. Thank you!\n\n') +
-      `Best regards,\n*${settings?.companyName || 'Our Store'}*\n${settings?.companyPhone ? '📞 ' + settings.companyPhone : ''}`;
+      (totals.netBalance > 0 ? `\n Kindly settle the balance due of *${formatCurrency(totals.netBalance)}*.${upiLink}\n` : '\n✓ Your account is fully settled. Thank you!\n\n') +
+      `Best regards,\n*${settings?.companyName || 'Our Store'}*\n${settings?.companyPhone ? ' ' + settings.companyPhone : ''}`;
 
     const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     toast.success('Opened WhatsApp statement');
   };
 

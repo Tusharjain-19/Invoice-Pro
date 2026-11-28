@@ -123,7 +123,7 @@ export default function SuppliersPage() {
 
     const encoded = encodeURIComponent(whatsappCustomMsg);
     const url = `https://wa.me/${clean}?text=${encoded}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
     toast.success(`Opening WhatsApp for ${whatsappSupplier.name}`);
     setWhatsappSupplier(null);
   };

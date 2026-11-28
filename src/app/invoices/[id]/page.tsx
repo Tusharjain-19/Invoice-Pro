@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, use } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db';
+import { convertPurchaseOrderToInvoice } from '@/lib/invoice/purchase-order';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -31,6 +32,13 @@ import { PdfDocumentIcon } from '@/components/shared/PdfDocumentIcon';
 import { toast } from 'sonner';
 import type { Invoice, AppSettings } from '@/types';
 import { generateEWayBillJSON, generateEInvoiceJSON, downloadJsonFile } from '@/lib/gstCompliance';
+import { MultiPrinterModal } from '@/components/shared/MultiPrinterModal';
+import {
+  getSavedPrinterSettings,
+  sendRawToPrinter,
+  generateEscPosInvoiceReceipt,
+  type MultiPrinterSettings,
+} from '@/lib/printerService';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -57,6 +65,15 @@ export default function InvoiceDetailPage({ params }: PageProps) {
   const [customReasonNotes, setCustomReasonNotes] = useState<string>('');
   const [autoDownloadOnCancel, setAutoDownloadOnCancel] = useState<boolean>(true);
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
+
+  // Hardware Multi-Printer State
+  const [printerModalOpen, setPrinterModalOpen] = useState<boolean>(false);
+  const [printerSettings, setPrinterSettings] = useState<MultiPrinterSettings>(getSavedPrinterSettings());
+  const [isDirectHardwarePrinting, setIsDirectHardwarePrinting] = useState<boolean>(false);
+
+  useEffect(() => {
+    setPrinterSettings(getSavedPrinterSettings());
+  }, [printerModalOpen]);
 
   // Auto-print when navigated with ?print=true
   useEffect(() => {
@@ -164,7 +181,7 @@ export default function InvoiceDetailPage({ params }: PageProps) {
         const waUrl = targetPhone
           ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`
           : `https://wa.me/?text=${encodeURIComponent(message)}`;
-        window.open(waUrl, '_blank');
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
       } else {
         const emailTo = invoice.customerEmail || '';
         const subject = `Invoice ${invoice.invoiceNumber} - ${settings.companyName}`;
@@ -180,9 +197,49 @@ export default function InvoiceDetailPage({ params }: PageProps) {
     }
   };
 
-  // Browser Print trigger
-  const handlePrint = () => {
-    window.print();
+  // Hardware or Browser Print trigger
+  const handlePrint = async () => {
+    if (!invoice) return;
+    const saved = getSavedPrinterSettings();
+    const isDirect = saved.invoicePrinter.isConnected && saved.invoicePrinter.connectionType !== 'system';
+
+    if (isDirect) {
+      setIsDirectHardwarePrinting(true);
+      const toastId = toast.loading(`Sending invoice to ${saved.invoicePrinter.name}...`);
+      try {
+        const receiptBytes = generateEscPosInvoiceReceipt({
+          storeName: settings?.companyName || 'RETAIL ELECTRONICS STORE',
+          storeAddress: settings?.companyAddress,
+          storeGst: settings?.companyGstin,
+          storePhone: settings?.companyPhone,
+          invoiceNo: invoice.invoiceNumber,
+          date: formatDate(invoice.date),
+          customerName: invoice.customerName,
+          items: (invoice.items || []).map(item => ({
+            name: item.description,
+            qty: item.quantity,
+            price: item.rate,
+            total: item.taxableAmount + (item.cgst || 0) + (item.sgst || 0) + (item.igst || 0),
+          })),
+          subtotal: invoice.subtotal || invoice.totalAmount,
+          taxAmount: invoice.totalTax || 0,
+          total: invoice.totalAmount,
+          paperWidth: (saved.invoicePrinter.paperSize as any) === '58mm' ? '58mm' : '80mm',
+        });
+        const res = await sendRawToPrinter('invoice', receiptBytes);
+        if (!res.success) throw new Error(res.error || 'Failed sending data to printer');
+        toast.dismiss(toastId);
+        toast.success(`Printed directly to ${saved.invoicePrinter.name}!`);
+      } catch (err: any) {
+        toast.dismiss(toastId);
+        toast.error(`Hardware printer error: ${err.message}. Opening system print dialog.`);
+        window.print();
+      } finally {
+        setIsDirectHardwarePrinting(false);
+      }
+    } else {
+      window.print();
+    }
   };
 
   // Confirm Cancellation with Audit Reason and Auto-Download
@@ -225,36 +282,53 @@ export default function InvoiceDetailPage({ params }: PageProps) {
         URL.revokeObjectURL(url);
       }
 
-      await db.invoices.update(invoice.id, {
-        status: 'cancelled',
-        cancellationReason: finalReason,
-        cancelledAt: Date.now(),
-        updatedAt: Date.now(),
-      });
+      await db.transaction('rw', [db.invoices, db.products, db.stockLogs, db.loans, db.loanInstallments], async () => {
+        const currentInvoice = await db.invoices.get(invoice.id!);
+        if (!currentInvoice || currentInvoice.status === 'cancelled') {
+          throw new Error('This invoice has already been cancelled or removed.');
+        }
+        await db.invoices.update(invoice.id!, {
+          status: 'cancelled',
+          cancellationReason: finalReason,
+          cancelledAt: Date.now(),
+          updatedAt: Date.now(),
+        });
 
-      if (invoice.items && invoice.items.length > 0) {
-        for (const item of invoice.items) {
-          if (item.productId) {
-            const prod = await db.products.get(item.productId);
-            if (prod) {
-              const previousStock = prod.currentStock;
-              const newStock = previousStock + item.quantity;
-              await db.products.update(item.productId, { currentStock: newStock });
-              await db.stockLogs.add({
-                productId: item.productId,
-                productName: prod.name,
-                type: 'in',
-                quantity: item.quantity,
-                previousStock,
-                newStock,
-                reference: `Cancelled ${invoice.invoiceNumber}`,
-                referenceType: 'invoice',
-                date: Date.now(),
-              });
+        const linkedLoans = await db.loans.where('invoiceId').equals(currentInvoice.id!).toArray();
+        for (const loan of linkedLoans) {
+          if (!loan.id) continue;
+          await db.loans.update(loan.id, { status: 'cancelled', remainingAmount: 0, nextDueDate: null, updatedAt: Date.now() });
+          const linkedInstallments = await db.loanInstallments.where('loanId').equals(loan.id).toArray();
+          for (const installment of linkedInstallments) {
+            if (installment.status !== 'paid' && installment.id) {
+              await db.loanInstallments.update(installment.id, { status: 'cancelled' });
             }
           }
         }
-      }
+
+        const isInventorySale = currentInvoice.invoiceType === 'tax_invoice' || currentInvoice.invoiceType === 'retail_invoice';
+        if (isInventorySale && currentInvoice.status !== 'draft') {
+          for (const item of currentInvoice.items || []) {
+            if (!item.productId) continue;
+            const product = await db.products.get(item.productId);
+            if (!product) continue;
+            const previousStock = product.currentStock;
+            const newStock = previousStock + item.quantity;
+            await db.products.update(item.productId, { currentStock: newStock });
+            await db.stockLogs.add({
+              productId: item.productId,
+              productName: product.name,
+              type: 'in',
+              quantity: item.quantity,
+              previousStock,
+              newStock,
+              reference: `Cancelled ${currentInvoice.invoiceNumber}`,
+              referenceType: 'invoice',
+              date: Date.now(),
+            });
+          }
+        }
+      });
 
       toast.success(
         autoDownloadOnCancel
@@ -275,47 +349,9 @@ export default function InvoiceDetailPage({ params }: PageProps) {
   const handleConvertToPurchaseInvoice = async () => {
     if (!invoice) return;
     try {
-      const now = Date.now();
-      await db.invoices.update(invoice.id!, {
-        invoiceType: 'purchase_invoice',
-        notes: (invoice.notes ? invoice.notes + ' | ' : '') + `Converted from PO on ${new Date(now).toLocaleDateString()}`,
-        updatedAt: now,
-      });
-
-      let stockedCount = 0;
-      for (const item of invoice.items || []) {
-        let prod = null;
-        if (item.productId) {
-          prod = await db.products.get(item.productId);
-        }
-        if (!prod && item.description) {
-          prod = await db.products.where('name').equals(item.description).first();
-        }
-
-        if (prod && prod.id) {
-          const prevStock = prod.currentStock;
-          const newStock = prevStock + (item.quantity || 1);
-          await db.products.update(prod.id, {
-            currentStock: newStock,
-            updatedAt: now,
-          });
-          await db.stockLogs.add({
-            productId: prod.id,
-            productName: prod.name,
-            type: 'in',
-            quantity: item.quantity || 1,
-            previousStock: prevStock,
-            newStock,
-            reference: invoice.invoiceNumber,
-            referenceType: 'purchase_invoice',
-            date: now,
-          });
-          stockedCount++;
-        }
-      }
-
+      const result = await convertPurchaseOrderToInvoice(invoice.id!);
       toast.success(
-        `Purchase Order converted to Purchase Invoice! ${stockedCount} product items stocked up into inventory.`
+        `Purchase Order converted to Purchase Invoice! ${result.stockedCount} product items stocked up into inventory.`
       );
     } catch (err) {
       console.error(err);
@@ -410,8 +446,20 @@ export default function InvoiceDetailPage({ params }: PageProps) {
 
               {/* Main action buttons */}
               <div className="grid grid-cols-2 gap-2 pt-2">
-                <Button variant="outline" className="w-full flex items-center gap-1.5" onClick={handlePrint}>
-                  <Printer className="h-4 w-4" /> Print
+                <Button
+                  variant="outline"
+                  className="w-full flex items-center gap-1.5"
+                  disabled={isDirectHardwarePrinting}
+                  onClick={handlePrint}
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>
+                    {isDirectHardwarePrinting
+                      ? 'Printing...'
+                      : printerSettings.invoicePrinter.isConnected && printerSettings.invoicePrinter.connectionType !== 'system'
+                      ? 'Print invoice'
+                      : 'Print'}
+                  </span>
                 </Button>
 
                 {/* React-PDF download link */}
@@ -434,6 +482,22 @@ export default function InvoiceDetailPage({ params }: PageProps) {
                   )}
                 </PDFDownloadLink>
               </div>
+
+              {/* Hardware POS Printer Setup Quick Bar */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPrinterModalOpen(true)}
+                className="w-full text-xs text-muted-foreground hover:text-foreground flex items-center justify-between border border-dashed rounded-xl h-8 px-3"
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <Printer className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span className="truncate">
+                    Printer: {printerSettings.invoicePrinter.isConnected ? printerSettings.invoicePrinter.name : 'System Print (A4)'}
+                  </span>
+                </span>
+                <span className="text-[10px] font-mono text-primary underline shrink-0">Setup</span>
+              </Button>
 
               {/* Designer PDF Button */}
               <div className="pt-1">
@@ -705,6 +769,15 @@ export default function InvoiceDetailPage({ params }: PageProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Hardware Multi-Printer Setup Modal */}
+      <MultiPrinterModal
+        open={printerModalOpen}
+        onOpenChange={setPrinterModalOpen}
+        defaultRole="invoice"
+        storeName={settings?.companyName}
+        onSettingsChanged={fresh => setPrinterSettings(fresh)}
+      />
     </div>
   );
 }

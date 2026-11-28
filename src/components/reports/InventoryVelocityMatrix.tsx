@@ -91,7 +91,7 @@ export function InventoryVelocityMatrix({ data, periodLabel }: InventoryVelocity
         <Card className="border-border/60 shadow-xs">
           <CardHeader className="p-4 pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-              <span>Fast Moving SKUs (⚡)</span>
+              <span>Fast Moving SKUs ()</span>
               <Zap className="h-3.5 w-3.5 text-emerald-500" />
             </CardTitle>
           </CardHeader>
@@ -195,7 +195,7 @@ export function InventoryVelocityMatrix({ data, periodLabel }: InventoryVelocity
               <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span className="font-bold text-foreground">Fast Movers (⚡)</span>
+                  <span className="font-bold text-foreground">Fast Movers ()</span>
                 </div>
                 <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                   {data.fastCount} SKUs ({data.totalCatalogCount > 0 ? ((data.fastCount / data.totalCatalogCount) * 100).toFixed(0) : 0}%)
@@ -215,7 +215,7 @@ export function InventoryVelocityMatrix({ data, periodLabel }: InventoryVelocity
               <div className="flex items-center justify-between p-2 rounded-lg bg-rose-500/5 border border-rose-500/20">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-rose-500" />
-                  <span className="font-bold text-foreground">Dead Stock (⚠️)</span>
+                  <span className="font-bold text-foreground">Dead Stock ()</span>
                 </div>
                 <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
                   {data.deadCount} SKUs ({data.totalCatalogCount > 0 ? ((data.deadCount / data.totalCatalogCount) * 100).toFixed(0) : 0}%)
@@ -282,7 +282,7 @@ export function InventoryVelocityMatrix({ data, periodLabel }: InventoryVelocity
                 ))
               ) : (
                 <div className="py-8 text-center text-xs text-muted-foreground">
-                  🎉 Fantastic! No dead stock detected in this period. Inventory is circulating well.
+                   Fantastic! No dead stock detected in this period. Inventory is circulating well.
                 </div>
               )}
             </div>

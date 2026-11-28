@@ -15,6 +15,7 @@ import {
   Truck,
   FileText,
   Wallet,
+  Calculator,
   BarChart3,
   Settings,
   Sun,
@@ -24,7 +25,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
-  Zap,
 } from 'lucide-react';
 
 interface NavItem {
@@ -35,7 +35,6 @@ interface NavItem {
 
 const mainNavItems: NavItem[] = [
   { label: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { label: 'POS Counter', href: '/pos', icon: Zap },
   { label: 'Products', href: '/products', icon: Package },
   { label: 'Customers', href: '/customers', icon: Users },
   { label: 'Suppliers', href: '/suppliers', icon: Truck },
@@ -43,6 +42,7 @@ const mainNavItems: NavItem[] = [
   { label: 'Coupons & Offers', href: '/coupons', icon: Ticket },
   { label: 'Loans & EMI', href: '/loans', icon: Percent },
   { label: 'Expenses', href: '/expenses', icon: Wallet },
+  { label: 'Accounts & Tax', href: '/accounts', icon: Calculator },
   { label: 'Reports', href: '/reports', icon: BarChart3 },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
@@ -78,7 +78,7 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-border bg-card text-foreground transition-all duration-200 ease-in-out h-full shrink-0 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200 ease-in-out h-full shrink-0 lg:static lg:translate-x-0",
           // Mobile state
           sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full",
           // Desktop collapsed vs expanded width
@@ -87,7 +87,7 @@ export function Sidebar() {
       >
         {/* Top Header Section with Logo & Close / Collapse Button */}
         <div className={cn(
-          "flex items-center px-4 h-16 shrink-0 border-b border-border/50 transition-all",
+          "flex items-center px-4 h-[4.5rem] shrink-0 border-b border-sidebar-border transition-all",
           sidebarCollapsed ? "justify-center" : "justify-between"
         )}>
           {/* Logo */}
@@ -113,8 +113,7 @@ export function Sidebar() {
           </Button>
         </div>
 
-        {/* Navigation List - Non-AI Human-Crafted SaaS Selection Colors */}
-        <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
+        <nav aria-label="Main navigation" className="flex-1 py-5 px-3 space-y-1.5 overflow-y-auto">
           {mainNavItems.map((item) => {
             const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
             const Icon = item.icon;
@@ -126,14 +125,12 @@ export function Sidebar() {
                 onClick={() => setSidebarOpen(false)}
                 title={sidebarCollapsed ? item.label : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all duration-150 group",
+                  "relative flex items-center gap-3 px-3 py-2.5 text-[13px] font-medium rounded-xl transition-all duration-150 group",
                   sidebarCollapsed && "justify-center px-2 py-3",
                   isActive
                     ? [
-                        // Non-AI, high-contrast, premium styling
-                        "bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary-foreground font-bold shadow-xs",
-                        // Crisp left accent bar
-                        "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1.5 before:bg-primary before:rounded-r-md",
+                        "bg-sidebar-accent text-sidebar-primary font-semibold",
+                        "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:bg-sidebar-primary before:rounded-r-full",
                       ]
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 )}
@@ -155,7 +152,7 @@ export function Sidebar() {
         </nav>
 
         {/* Footer Section */}
-        <div className="mt-auto p-3 shrink-0 border-t border-border/50 space-y-2 bg-muted/20">
+        <div className="mt-auto p-3 shrink-0 border-t border-sidebar-border space-y-2 bg-sidebar">
           {/* Theme Toggle Row */}
           <div className={cn("flex items-center px-1.5", sidebarCollapsed ? "justify-center" : "justify-end")}>
             <Button

@@ -1113,7 +1113,7 @@ export function CouponWhatsAppBroadcastModal({
                 <div className="p-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-center space-y-2">
                   <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
                   <div className="text-sm font-bold text-foreground">
-                    All Recipients In Queue Have Been Dispatched! 🎉
+                    All Recipients In Queue Have Been Dispatched! 
                   </div>
                   <p className="text-xs text-muted-foreground">
                     You have successfully completed this WhatsApp broadcast campaign for voucher{' '}
@@ -1185,7 +1185,7 @@ export function CouponWhatsAppBroadcastModal({
                             <td className="p-2.5 font-bold text-foreground">
                               {rec.name}
                               {isActive && (
-                                <span className="ml-1.5 text-[10px] text-primary font-normal">◀ Current</span>
+                                <span className="ml-1.5 text-[10px] text-primary font-normal"> Current</span>
                               )}
                             </td>
                             <td className="p-2.5 font-mono text-muted-foreground">{rec.displayPhone}</td>

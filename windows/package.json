@@ -1,0 +1,88 @@
+{
+  "name": "invoicepro-windows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline Windows desktop shell for InvoicePro",
+  "main": "electron/main.cjs",
+  "license": "MIT",
+  "author": {
+    "name": "InvoicePro Contributors",
+    "url": "https://github.com/Tusharjain-19/Invoice-Pro"
+  },
+  "homepage": "https://github.com/Tusharjain-19/Invoice-Pro",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tusharjain-19/Invoice-Pro.git"
+  },
+  "scripts": {
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.invoicepro.desktop",
+    "productName": "InvoicePro",
+    "copyright": "Copyright © 2026 InvoicePro Contributors. MIT License.",
+    "asar": true,
+    "directories": {
+      "app": ".",
+      "buildResources": "assets",
+      "output": "../dist"
+    },
+    "files": [
+      "electron/main.cjs",
+      "electron/preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/InvoicePro.ico",
+        "to": "InvoicePro.ico"
+      },
+      {
+        "from": "assets/license.txt",
+        "to": "legal/LICENSE-AND-EULA.txt"
+      },
+      {
+        "from": "assets/privacy-policy.txt",
+        "to": "legal/PRIVACY-POLICY.txt"
+      },
+      {
+        "from": "runtime/app",
+        "to": "app"
+      },
+      {
+        "from": "runtime/app/node_modules",
+        "to": "app/node_modules"
+      }
+    ],
+    "win": {
+      "icon": "assets/InvoicePro.ico",
+      "target": ["nsis"],
+      "artifactName": "InvoicePro-Setup-${version}-${arch}.${ext}",
+      "legalTrademarks": "InvoicePro is free and open-source software under the MIT License.",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "InvoicePro",
+      "license": "assets/license.txt",
+      "runAfterFinish": true,
+      "installerIcon": "assets/InvoicePro.ico",
+      "uninstallerIcon": "assets/InvoicePro.ico",
+      "installerHeaderIcon": "assets/InvoicePro.ico",
+      "deleteAppDataOnUninstall": false,
+      "menuCategory": "InvoicePro",
+      "include": "assets/nsis-include.nsh",
+      "installerSidebar": "assets/installer-sidebar.bmp",
+      "uninstallerSidebar": "assets/installer-sidebar.bmp"
+    }
+  }
+}

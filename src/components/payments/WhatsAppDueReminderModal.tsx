@@ -101,32 +101,32 @@ export function WhatsAppDueReminderModal({
     let content = '';
 
     if (reminderType === 'polite') {
-      content = `Namaste ${custName} ji,\n\nGreetings from *${companyName}*! 🙏\n\nThis is a friendly update regarding your Invoice *#${invoice?.invoiceNumber || ''}* dated ${invoice ? formatDate(invoice.date) : ''}.\n\n` +
+      content = `Namaste ${custName} ji,\n\nGreetings from *${companyName}*! \n\nThis is a friendly update regarding your Invoice *#${invoice?.invoiceNumber || ''}* dated ${invoice ? formatDate(invoice.date) : ''}.\n\n` +
         `• Total Bill Amount: ${invoice ? formatCurrency(invoice.totalAmount) : ''}\n` +
         `• Pending Balance: *${amountStr}*\n` +
         (invoice?.dueDate ? `• Due Date: ${formatDate(invoice.dueDate)}\n\n` : '\n') +
-        `You can easily settle this payment via UPI using the link below:\n👉 ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
-        `Thank you for your business! Feel free to reach out if you have any questions.\n\nBest regards,\n*${companyName}*\n${companyPhone ? '📞 ' + companyPhone : ''}`;
+        `You can easily settle this payment via UPI using the link below:\n ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
+        `Thank you for your business! Feel free to reach out if you have any questions.\n\nBest regards,\n*${companyName}*\n${companyPhone ? ' ' + companyPhone : ''}`;
     } else if (reminderType === 'due_soon') {
       content = `Dear ${custName},\n\nHope you are doing well!\n\nThis is a gentle reminder that your payment of *${amountStr}* for Invoice *#${invoice?.invoiceNumber || ''}* is due on *${invoice?.dueDate ? formatDate(invoice.dueDate) : 'soon'}*.\n\n` +
         `Kindly settle the due amount to avoid any late payment charges.\n\n` +
-        `📲 *Pay via UPI*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
-        `Thank you,\n*${companyName}*\n${companyPhone ? '📞 ' + companyPhone : ''}`;
+        ` *Pay via UPI*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
+        `Thank you,\n*${companyName}*\n${companyPhone ? ' ' + companyPhone : ''}`;
     } else if (reminderType === 'overdue') {
-      content = `⚠️ *URGENT PAYMENT REMINDER*\n\nDear ${custName},\n\nYour payment for Invoice *#${invoice?.invoiceNumber || ''}* is currently *OVERDUE*.\n\n` +
+      content = ` *URGENT PAYMENT REMINDER*\n\nDear ${custName},\n\nYour payment for Invoice *#${invoice?.invoiceNumber || ''}* is currently *OVERDUE*.\n\n` +
         `• Overdue Amount: *${amountStr}*\n` +
         (invoice?.dueDate ? `• Was Due On: ${formatDate(invoice.dueDate)}\n\n` : '\n') +
         `Please clear this outstanding balance immediately to avoid interest / credit hold.\n\n` +
-        `📲 *Instant UPI Payment*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
-        `If you have already made this payment, please reply with the screenshot.\n\nRegards,\n*${companyName}*\n${companyPhone ? '📞 ' + companyPhone : ''}`;
+        ` *Instant UPI Payment*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
+        `If you have already made this payment, please reply with the screenshot.\n\nRegards,\n*${companyName}*\n${companyPhone ? ' ' + companyPhone : ''}`;
     } else if (reminderType === 'emi_due') {
       content = `Namaste ${custName} ji,\n\nThis is a reminder regarding your EMI installment for Loan Account *#${loan?.loanNumber || ''}*.\n\n` +
         `• Monthly EMI Due: *${amountStr}*\n` +
         (loan?.nextDueDate ? `• Due Date: *${formatDate(loan.nextDueDate)}*\n` : '') +
         `• Remaining Principal: ${loan ? formatCurrency(loan.remainingAmount) : ''}\n\n` +
         `Please pay your installment on or before the due date to maintain a good credit record.\n\n` +
-        `📲 *Pay via UPI*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
-        `Thank you,\n*${companyName}*\n${companyPhone ? '📞 ' + companyPhone : ''}`;
+        ` *Pay via UPI*: ${upiPaymentLink || 'UPI ID: ' + upiId}\n\n` +
+        `Thank you,\n*${companyName}*\n${companyPhone ? ' ' + companyPhone : ''}`;
     }
 
     return content;
@@ -141,7 +141,7 @@ export function WhatsAppDueReminderModal({
     }
     const cleanPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     toast.success('WhatsApp opened with payment reminder!');
     onOpenChange(false);
   };

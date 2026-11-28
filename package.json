@@ -1,11 +1,14 @@
 {
   "name": "invoice-pro",
   "version": "0.1.0",
+  "description": "Offline GST invoicing and inventory management for Windows",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "build": "next build --webpack",
+    "start": "next start",
+    "desktop:build": "powershell.exe -ExecutionPolicy Bypass -File windows/scripts/build-installer.ps1"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.16",
@@ -25,12 +28,9 @@
     "@radix-ui/react-tooltip": "^1.2.9",
     "@react-pdf/renderer": "^4.5.1",
     "@tailwindcss/postcss": "^4.2.1",
-    "@tanstack/react-table": "^8.21.3",
     "@types/jsbarcode": "^3.11.4",
-    "autoprefixer": "^10.4.27",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "dexie": "^4.3.0",
     "dexie-react-hooks": "^4.2.0",
@@ -48,7 +48,6 @@
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.2.1",
     "xlsx": "^0.18.5",
-    "zod": "^4.4.3",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

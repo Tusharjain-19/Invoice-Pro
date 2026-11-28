@@ -133,7 +133,7 @@ export function SalesContextCharts({
         {/* Row 1, Card 3: Card / POS */}
         <div className="bg-card/70 border border-cyan-500/20 rounded-xl p-3 shadow-xs hover:border-cyan-500/40 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold">
-            <span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-cyan-500" /> Card / POS</span>
+            <span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-cyan-500" /> Card terminal</span>
             <span className="text-[10px] font-mono text-cyan-500 font-bold">{cardChannel.count} bills</span>
           </div>
           <div className="mt-1.5">
@@ -472,7 +472,7 @@ export function SalesContextCharts({
               </ResponsiveContainer>
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 text-center">
-              💡 Tip: Schedule additional billing staff and restock fast-selling displays prior to {timingAnalytics.peakHour?.label || 'peak shopping hours'}.
+               Tip: Schedule additional billing staff and restock fast-selling displays prior to {timingAnalytics.peakHour?.label || 'peak shopping hours'}.
             </p>
           </CardContent>
         </Card>
