@@ -23,7 +23,7 @@ jobs:
           cache: npm
 
       - name: Build offline Windows installer
-        shell: pwsh
+        shell: powershell
         run: ./windows/scripts/build-installer.ps1
 
       - name: Publish installer on tagged releases

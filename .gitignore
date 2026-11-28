@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/windows/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -17,32 +18,79 @@
 /.next/
 /out/
 
-# production
+# production & desktop builds
 /build
 /dist
-/backend/target/
-/windows/node_modules/
+/windows/dist/
+/windows/out/
 /windows/runtime/
 /windows/assets/InvoicePro.ico
 /windows/assets/installer-sidebar.bmp
+/backend/target/
+*.exe
+*.nsis.7z
+*.blockmap
+builder-debug.yml
+latest*.yml
 
-# misc
-.DS_Store
+# local business data, backups & desktop runtime configs (keep private!)
+**/daily-backups/
+**/monthly-backups/
+**/pre-update-backups/
+**/manual-backups/
+desktop-config.json
+*invoicepro-backup*.json
+*invoicepro-daily*.json
+*invoicepro-monthly*.json
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+
+# certificates & signing secrets
 *.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+*.jks
+*.keystore
+
+# env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# office & temp lock files
+~$*.xlsx
+~$*.xls
+*.tmp
+*.temp
+
+# java / maven
+*.class
+*.jar
+*.war
+.mvn/timing.properties
+
+# misc & OS generated
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# debug
+# debug & logs
+*.log
+server.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env
-.env.*
-!.env.example
 
 # vercel
 .vercel
@@ -59,14 +107,8 @@ next-env.d.ts
 *~
 .project
 .classpath
+.factorypath
 .settings/
-
-# OS generated
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
 
 # package manager locks (keep package-lock.json, ignore others if not used)
 yarn.lock
