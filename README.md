@@ -2,20 +2,23 @@
 
 **Free, Fully Offline GST Invoicing, POS, Inventory & Accounting Software for Windows & Web**
 
+[![Download Windows Installer](https://img.shields.io/badge/Download%20for%20Windows-InvoicePro--Setup--0.1.0--x64.exe-35634b?style=for-the-badge&logo=windows)](https://github.com/Tusharjain-19/Invoice-Pro/releases/latest/download/InvoicePro-Setup-0.1.0-x64.exe)
+[![GitHub Releases](https://img.shields.io/github/v/release/Tusharjain-19/Invoice-Pro?style=for-the-badge&label=Latest%20Release)](https://github.com/Tusharjain-19/Invoice-Pro/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+
 Created by **[Tushar Jain](https://Tusharjain.in)** · Source Code on **[GitHub](https://github.com/Tusharjain-19/Invoice-Pro)** · **MIT License**
 
 InvoicePro is an open-source, local-first desktop and web application built for Indian retail, wholesale, electronics, and service businesses. Create GST-compliant invoices, print barcode stickers, scan products with hardware barcode scanners, manage customer Khata, track suppliers, expenses, and EMI/loans, and automate daily/monthly local backups — **100% offline with zero cloud lock-in**.
 
 ---
 
-## ⬇️ Download for Windows
+## ⬇️ Download Software
 
-### [📥 Download InvoicePro Installer (Latest Release)](https://github.com/Tusharjain-19/Invoice-Pro/releases/latest)
-
-| File | Description |
-|------|-------------|
-| `InvoicePro-Setup-x.x.x-x64.exe` | Full offline NSIS installer for Windows 10/11 (64-bit) |
-| `dist/win-unpacked/InvoicePro.exe` | Portable unpacked Windows desktop executable |
+| Download Option | Link | Details |
+|-----------------|------|---------|
+| **Windows Installer (`.exe`) — Direct Download** | [**Download `InvoicePro-Setup-0.1.0-x64.exe`**](https://github.com/Tusharjain-19/Invoice-Pro/releases/latest/download/InvoicePro-Setup-0.1.0-x64.exe) | Full offline NSIS installer for Windows 10/11 (64-bit) with EULA, Privacy Policy, MIT License & Desktop icon option |
+| **All Releases & Release Notes** | [**GitHub Releases Page**](https://github.com/Tusharjain-19/Invoice-Pro/releases/latest) | View all versions, release notes, and installers |
+| **Source Code Archive (`.zip`)** | [**Download Source Code ZIP**](https://github.com/Tusharjain-19/Invoice-Pro/archive/refs/heads/main.zip) | Complete source code for building locally or running in Web mode |
 
 > **Windows SmartScreen Notice:** Because this open-source project does not use a paid EV code-signing certificate, Windows SmartScreen may show an "Unrecognized app" prompt. Click **"More info" → "Run anyway"** to proceed, or build the `.exe` directly from source using the build command below.
 
